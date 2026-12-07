@@ -1,106 +1,135 @@
 import Phaser from 'phaser';
 import { setupCamera } from '../game/hidpi';
-import { makeBubble, makeButton, textStyle } from '../game/ui';
-import { PARENT_EVENT, addUpdateButton, hasActiveList, levels, refreshOnDataChange, startAdventure } from '../game/flow';
+import { textStyle } from '../game/ui';
+import { PARENT_EVENT, hasActiveList, levels, refreshOnDataChange, startAdventure } from '../game/flow';
 import { consumeJustUpdated, versionLabel } from '../updates';
 import { CAMPAIGN_LEVEL_COUNT, peekCampaign } from '../spelling/campaign';
 import { loadPrefs, prefersReducedMotion, savePrefs } from '../audio/prefs';
-import { generateTitleArt } from '../game/sceneArt';
+import {
+  BAND, CREAM_CSS, FocusNav, GOLD_CSS, PLUM_SOFT, RASPBERRY, TEAL, addStoryUpdateButton, drawOrnament,
+  fallbackCoverTexture, makeStoryButton, makeStoryNote, placeCover, scrimTexture, serifStyle
+} from '../game/storybookUi';
+
+/** The painted cover (dark open left half for the title, Lyla and the pink castle on the right). JPEG so older iPads decode it. */
+const COVER_KEY = 'storybook-cover';
+const COVER_URL = `${import.meta.env.BASE_URL}art/storybook-cover.jpg`;
+let coverFailed = false;
+
+/** Left column of the cover, where the title and buttons sit. */
+const COL = 252;
 
 export class TitleScene extends Phaser.Scene {
+  private note?: Phaser.GameObjects.Container;
+
   constructor() {
     super('Title');
+  }
+
+  preload(): void {
+    // Try once per session; if it's missing or can't be decoded, the painted fallback is used.
+    if (coverFailed || this.textures.exists(COVER_KEY)) return;
+    this.load.once(Phaser.Loader.Events.FILE_LOAD_ERROR, (file: Phaser.Loader.File) => {
+      if (file.key === COVER_KEY) coverFailed = true;
+    });
+    this.load.image(COVER_KEY, COVER_URL);
   }
 
   create(): void {
     setupCamera(this);
     refreshOnDataChange(this);
-    generateTitleArt(this);
+    this.note = undefined;
     const calm = prefersReducedMotion();
-    this.add.image(480, 270, 'title-bg');
-    // Drifting clouds.
-    for (const [x, y, sc, ms] of [[140, 120, 0.9, 52000], [560, 60, 0.7, 70000], [860, 150, 1.1, 60000]] as const) {
-      const c = this.add.image(x, y, 'title-cloud').setScale(sc).setAlpha(0.95);
-      if (!calm) this.tweens.add({ targets: c, x: x + 1100, duration: ms, repeat: -1, onRepeat: () => { c.x = -120; } });
+    const nav = new FocusNav(this);
+
+    // Cover art, filling the screen on 16:9 and 4:3 alike.
+    const hasCover = this.textures.exists(COVER_KEY) && this.textures.get(COVER_KEY).key !== '__MISSING';
+    placeCover(this.add.image(0, 0, hasCover ? COVER_KEY : fallbackCoverTexture(this)));
+    if (!hasCover) {
+      // The painted fallback leaves Lyla out so she can stand in front of her castle.
+      const shadow = this.add.image(812, 506, 'shadow').setScale(1.3, 1.1).setAlpha(0.55);
+      const lyla = this.add.image(812, 508, 'lyla-cheer').setOrigin(0.5, 1).setScale(1.3);
+      if (!calm) {
+        this.tweens.add({ targets: lyla, y: 498, duration: 1400, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+        this.tweens.add({ targets: shadow, scaleX: 1.15, alpha: 0.4, duration: 1400, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+      }
     }
-    // Sparkles drifting around the rainbow.
+    this.add.image(0, -BAND, scrimTexture(this)).setOrigin(0, 0);
     if (!calm) {
-      this.add.particles(0, 0, 'sparkle', {
-        x: { min: 120, max: 920 }, y: { min: 80, max: 420 }, lifespan: 2400, frequency: 260,
-        scale: { start: 0.2, end: 0.7 }, alpha: { start: 1, end: 0 }, speedY: { min: -10, max: 4 },
-        blendMode: Phaser.BlendModes.ADD
+      // A few slow gold motes rising through the title side.
+      this.add.particles(0, 0, 'sparkle-gold', {
+        x: { min: 30, max: 520 }, y: { min: 380 + BAND, max: 520 + BAND }, lifespan: 7000, frequency: 900,
+        speedY: { min: -26, max: -14 }, speedX: { min: -4, max: 4 }, scale: { start: 0.35, end: 0.1 }, alpha: { start: 0.7, end: 0 }
       });
     }
-    for (const [x, y, key] of [[330, 486, 'flower'], [372, 492, 'flower-b'], [612, 488, 'flower-c'], [890, 492, 'flower'], [930, 486, 'flower-b']] as const) {
-      const f = this.add.image(x, y, key);
-      if (!calm) this.tweens.add({ targets: f, y: y - 6, angle: { from: -4, to: 4 }, duration: 800 + x, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
-    }
-    const shadow = this.add.image(760, 500, 'shadow').setScale(1.6, 1.4);
-    const lyla = this.add.image(760, 500, 'lyla-cheer').setOrigin(0.5, 1).setScale(1.5);
-    if (!calm) {
-      this.tweens.add({ targets: lyla, y: 466, duration: 420, yoyo: true, repeat: -1, ease: 'Quad.easeOut', repeatDelay: 600 });
-      this.tweens.add({ targets: shadow, scaleX: 1.1, scaleY: 1, alpha: 0.6, duration: 420, yoyo: true, repeat: -1, ease: 'Quad.easeOut', repeatDelay: 600 });
-    }
 
-    const logo = this.add.text(480, 66, 'ROBOT BUNNIES', textStyle(70, '#ffffff', true, {
-      stroke: '#ffffff', strokeThickness: 14, shadow: { offsetX: 0, offsetY: 6, color: 'rgba(90,20,120,0.45)', blur: 10, fill: true, stroke: true }
+    // Title block, a little higher on taller screens.
+    const ty = -BAND * 0.45;
+    this.add.text(COL, 72 + ty, 'A  STORYBOOK  ADVENTURE', textStyle(14, GOLD_CSS, true)).setOrigin(0.5).setLetterSpacing(2);
+    const title = this.add.text(COL, 136 + ty, 'Robot Bunnies', serifStyle(66, CREAM_CSS, {
+      shadow: { offsetX: 0, offsetY: 4, color: 'rgba(194,42,94,0.85)', blur: 0, fill: true }
     })).setOrigin(0.5);
-    const grad = logo.context.createLinearGradient(0, 0, 0, logo.height);
-    grad.addColorStop(0.15, '#ff5fb0');
-    grad.addColorStop(0.55, '#a347e6');
-    grad.addColorStop(0.9, '#6a2fd0');
-    logo.setFill(grad);
-    if (!calm) this.tweens.add({ targets: logo, scale: 1.03, duration: 1600, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
-    this.add.text(480, 130, "Lyla's Spelling Quest", textStyle(32, '#7a2fb0', true, {
-      stroke: '#ffffff', strokeThickness: 9, shadow: { offsetX: 0, offsetY: 3, color: 'rgba(90,20,120,0.3)', blur: 6, fill: true, stroke: true }
-    })).setOrigin(0.5);
-    this.add.text(480, 170, 'Story and characters by Zoey', textStyle(18, '#6a387c', true, { stroke: '#ffffff', strokeThickness: 6 })).setOrigin(0.5);
+    if (title.width > 440) title.setScale(440 / title.width);
+    this.add.text(COL, 194 + ty, "Lyla's Spelling Quest", serifStyle(28, '#ffcf6b', { fontStyle: 'bold italic' })).setOrigin(0.5);
+    drawOrnament(this, COL, 226 + ty, 120);
+    this.add.text(COL, 250 + ty, 'Story and characters by Zoey', serifStyle(17, CREAM_CSS, { fontStyle: 'italic' })).setOrigin(0.5).setAlpha(0.92);
 
+    // Actions.
     const ready = hasActiveList();
-    let playLabel = '▶  PLAY';
+    let playLabel = '▶  Begin the Story';
     if (ready) {
       const saved = peekCampaign();
       if (saved && saved.nextLevelIndex > 0 && saved.nextLevelIndex < CAMPAIGN_LEVEL_COUNT) {
-        playLabel = `▶  CONTINUE · Level ${saved.nextLevelIndex + 1}`;
+        playLabel = `▶  Continue · Level ${saved.nextLevelIndex + 1}`;
       } else if (saved?.level) {
-        playLabel = '▶  CONTINUE · Level 1';
+        playLabel = '▶  Continue · Level 1';
       }
     }
-    makeButton(this, 480, 262, 420, 78, playLabel, () => {
+    const by = BAND * 0.25;
+    if (!calm) {
+      const glow = this.add.ellipse(COL, 318 + by, 400, 92, 0xffc65a, 0.18);
+      this.tweens.add({ targets: glow, alpha: 0.05, scaleX: 1.04, duration: 2200, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    }
+    const playBtn = makeStoryButton(this, COL, 314 + by, 376, 74, playLabel, () => {
       if (!ready) { this.needWords(); return; }
       startAdventure(this);
-    }, { color: 0x7445c5, fontSize: 30 });
-    makeButton(this, 375, 352, 200, 60, '🗺 Map', () => {
+    }, { fill: RASPBERRY, fontSize: 28 });
+    nav.add(playBtn, true);
+    nav.add(makeStoryButton(this, COL - 96, 404 + by, 182, 60, '🗺  Story Map', () => {
       if (!ready) { this.needWords(); return; }
       this.scene.start('Map');
-    }, { color: 0x8f53b5, fontSize: 23 });
-    makeButton(this, 585, 352, 200, 60, 'Grown-ups', () => window.dispatchEvent(new Event(PARENT_EVENT)), { color: 0x8f53b5, fontSize: 23 });
+    }, { fill: TEAL, fontSize: 21, ariaLabel: 'Story Map' }));
+    // Grown-ups always opens, with or without a word list.
+    nav.add(makeStoryButton(this, COL + 96, 404 + by, 182, 60, 'Grown-ups', () => window.dispatchEvent(new Event(PARENT_EVENT)), { fill: PLUM_SOFT, fontSize: 21 }));
 
-    const soundBtn = makeButton(this, 905, 500, 80, 56, loadPrefs().sound ? '🔊' : '🔇', () => {
+    const status = ready
+      ? `${levels.length} levels · this week's spelling words · no timers`
+      : "A grown-up adds this week's spelling words in Grown-ups first.";
+    this.add.text(COL, 466 + by, status, textStyle(17, CREAM_CSS, true, { align: 'center', wordWrap: { width: 420 } })).setOrigin(0.5).setAlpha(0.95);
+
+    // Corner controls, pinned to the real screen corners on taller screens.
+    const soundBtn = makeStoryButton(this, 908, 44 - BAND, 64, 56, loadPrefs().sound ? '🔊' : '🔇', () => {
       const next = savePrefs({ sound: !loadPrefs().sound });
-      (soundBtn.list[1] as Phaser.GameObjects.Text).setText(next.sound ? '🔊' : '🔇');
-    }, { color: 0x6a5080, fontSize: 26 });
+      soundBtn.setLabel(next.sound ? '🔊' : '🔇');
+    }, { fill: PLUM_SOFT, fontSize: 24, ariaLabel: 'Sound on or off' });
+    nav.add(soundBtn);
+    addStoryUpdateButton(this, nav, 728, 44 - BAND, 250);
+    this.add.text(16, 12 - BAND, versionLabel(), textStyle(12, CREAM_CSS, true)).setAlpha(0.6);
 
-    // Which version is installed, and an Update button once a new one has downloaded.
-    this.add.text(12, 10, versionLabel(), textStyle(13, '#5a2a7a', true)).setAlpha(0.7).setScrollFactor(0);
-    addUpdateButton(this, 160, 500, 270);
-    if (consumeJustUpdated()) {
-      const done = makeBubble(this, 480, 200, 'Robot Bunnies is up to date! ✨', 420, false).setDepth(50);
-      this.time.delayedCall(2600, () => done.destroy());
-    }
+    if (consumeJustUpdated()) this.showNote('Robot Bunnies is up to date! ✨', 2600);
+  }
 
-    if (!ready) {
-      this.add.text(480, 418, 'A grown-up adds this week\'s spelling words in Grown-ups first.', textStyle(19, '#5a2a7a', true, { stroke: '#ffffff', strokeThickness: 5 })).setOrigin(0.5);
-    } else {
-      this.add.text(480, 418, `${levels.length} levels · this week's spelling words · no timers`, textStyle(19, '#5a2a7a', true, { stroke: '#ffffff', strokeThickness: 5 })).setOrigin(0.5);
-    }
+  private showNote(message: string, ms: number, then?: () => void): void {
+    this.note?.destroy();
+    const note = makeStoryNote(this, COL, 150 - BAND * 0.2, message, 430).setDepth(50);
+    this.note = note;
+    this.time.delayedCall(ms, () => {
+      note.destroy();
+      if (this.note === note) this.note = undefined;
+      then?.();
+    });
   }
 
   private needWords(): void {
-    const bubble = makeBubble(this, 480, 200, "Ask a grown-up to add this week's spelling words!", 460, false).setDepth(50);
-    this.time.delayedCall(1600, () => {
-      bubble.destroy();
-      window.dispatchEvent(new Event(PARENT_EVENT));
-    });
+    this.showNote("Ask a grown-up to add this week's spelling words!", 1600, () => window.dispatchEvent(new Event(PARENT_EVENT)));
   }
 }
