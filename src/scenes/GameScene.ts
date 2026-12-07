@@ -16,6 +16,10 @@ import type { LevelOutline } from '../content/types';
 import { buildLayout, GROUND_Y, LYLA_START_X, type Collectible, type Hazard, type LevelLayout } from '../game/levelPlan';
 import { ParallaxLayer, THEMES, addGround, ensureThemeArt, preloadIllustration, type Ambient, type Theme } from '../game/themes';
 import { BUNNY_HEADROOM, PAINT_DOOR_PAD, blockTexture, gateTexture, platformTexture } from '../game/art';
+import { DISCOVERIES } from '../game/discoveryContent';
+import { readDiscoveryStamps, recordDiscoveryStamp } from '../game/discoveries';
+import { openFieldPanel, type FieldPanel } from '../game/discoveryPanel';
+import { GRAVITY, RUN_SPEED, SPRING_LIFT, placeDiscoveries, springFlowers } from '../game/discoveryPlacement';
 import { ELF_KEYS } from '../game/christmasArt';
 import { burst, makeBubble, makeButton, makePanel, pinToScreen, textStyle } from '../game/ui';
 import { COVER_HEIGHT, EXTRA_HEIGHT, LOGICAL_HEIGHT, setupCamera } from '../game/hidpi';
@@ -31,9 +35,8 @@ import { speak, stopSpeech } from '../audio/speech';
 
 const levels = levelsJson as LevelOutline[];
 
-type State = 'intro' | 'running' | 'spelling' | 'cheer' | 'puzzle' | 'rescue' | 'paused' | 'boss' | 'done';
+type State = 'intro' | 'running' | 'spelling' | 'discovery' | 'cheer' | 'puzzle' | 'rescue' | 'paused' | 'boss' | 'done';
 
-const RUN_SPEED = 215;
 const DANGER_SPEED = 125;
 const JUMP_VELOCITY = -760;
 const SMALL_SCALE = 0.36;
@@ -74,6 +77,7 @@ export class GameScene extends Phaser.Scene {
 
   private state: State = 'intro';
   private stateBeforePause: State = 'running';
+  private resumePause?: () => void;
   private lyla!: Phaser.Physics.Arcade.Sprite;
   private far!: ParallaxLayer;
   private mid!: ParallaxLayer;
@@ -102,6 +106,10 @@ export class GameScene extends Phaser.Scene {
   private giftLid?: Phaser.GameObjects.Image;
   private elves: ElfRuntime[] = [];
 
+  private fieldPanel?: FieldPanel;
+  private fieldSign?: Phaser.GameObjects.Container;
+  private spring?: Phaser.GameObjects.Container;
+  private springUsed = false;
   private flowerCount = 0;
   private collected = new Set<string>();
   private flags = new Set<string>();
@@ -134,6 +142,8 @@ export class GameScene extends Phaser.Scene {
     this.monster = undefined; this.police = undefined; this.paintDoor = undefined; this.triggerMain = undefined;
     this.graceUntil = 0; this.bumpUntil = 0; this.jumpRequestedAt = -9999; this.flowerCount = 0;
     this.camLockX = null; this.wasOnGround = true; this.lastDustAt = 0; this.dust = undefined;
+    this.resumePause = undefined;
+    this.fieldPanel = undefined; this.fieldSign = undefined; this.spring = undefined; this.springUsed = false;
     this.state = 'intro';
   }
 
@@ -176,7 +186,7 @@ export class GameScene extends Phaser.Scene {
     }
 
     this.physics.world.setBounds(0, 0, this.layout.length, 540);
-    this.physics.world.gravity.y = 1500;
+    this.physics.world.gravity.y = GRAVITY;
     // On taller screens (4:3 iPads) the level sits at the bottom and the extra room is sky.
     setupCamera(this, 'bottom').setBackgroundColor(this.theme.sky[2]);
 
@@ -190,6 +200,9 @@ export class GameScene extends Phaser.Scene {
     document.addEventListener('visibilitychange', this.visibilityHandler);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       document.removeEventListener('visibilitychange', this.visibilityHandler);
+      this.fieldPanel?.destroy();
+      this.fieldPanel = undefined;
+      this.time.paused = false;
       stopSpeech();
       this.anims.resumeAll();
     });
@@ -242,11 +255,15 @@ export class GameScene extends Phaser.Scene {
       body.checkCollision.right = false;
     }
 
+    const { signX, springX } = placeDiscoveries(L, this.level.play.scene === 'christmas');
+    if (signX !== null && DISCOVERIES[this.level.id]) this.buildFieldSign(signX);
+    if (springX !== null) this.buildSpring(springX);
+    const flowers = springX === null ? L.flowers : [...L.flowers, ...springFlowers(springX)];
     const flowerKeys = ['flower', 'flower-b', 'flower-c'];
-    L.flowers.forEach((f, i) => {
+    flowers.forEach((f, i) => {
       if (this.collected.has(f.id)) return;
       const img = this.add.image(f.x, f.y, flowerKeys[i % 3]).setDepth(12);
-      this.tweens.add({ targets: img, y: f.y - 5, duration: 900 + (i % 5) * 80, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+      if (!prefersReducedMotion()) this.tweens.add({ targets: img, y: f.y - 5, duration: 900 + (i % 5) * 80, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
       this.flowers.push({ data: f, img });
     });
 
@@ -303,6 +320,86 @@ export class GameScene extends Phaser.Scene {
       this.portalLabel.setVisible(false);
       this.portalGlow.setVisible(false);
       this.portalSparks.stop();
+    }
+  }
+
+  private buildFieldSign(x: number): void {
+    const stamped = readDiscoveryStamps().includes(this.level.id);
+    const y = GROUND_Y - 166;
+    const ink = this.add.graphics();
+    ink.fillStyle(0x715543).fillRoundedRect(-8, 18, 16, 151, 6);
+    ink.fillStyle(0xab825e).fillRect(-5, 20, 5, 143);
+    ink.fillStyle(0x503949).fillRoundedRect(-96, -38, 192, 80, 13);
+    ink.fillStyle(stamped ? 0x56735d : 0x246459).fillRoundedRect(-93, -35, 186, 72, 11);
+    ink.lineStyle(2, 0xefda9e).strokeRoundedRect(-88, -30, 176, 62, 8);
+    ink.lineStyle(5, 0xffe2a3).strokeCircle(-61, -4, 11).lineBetween(-53, 5, -43, 16);
+    const kind = DISCOVERIES[this.level.id].kind;
+    const caption = { spot: 'Picture hunt', echo: 'Echo trail', rescue: 'Hidden friends' }[kind];
+    const label = this.add.text(19, -12, caption, textStyle(15, '#fff2c8')).setOrigin(0.5);
+    const action = this.add.text(19, 12, stamped ? 'Stamped ✓' : 'Explore · E', textStyle(20, '#ffffff')).setOrigin(0.5);
+    const sign = this.add.container(x, y, [ink, label, action]).setDepth(35).setSize(192, 80);
+    if (stamped) return;
+    this.fieldSign = sign;
+    sign.setInteractive({ useHandCursor: true });
+    sign.on('pointerdown', () => this.enterDiscovery());
+  }
+
+  private enterDiscovery(): void {
+    const sign = this.fieldSign;
+    if (!sign || !sign.active || this.state !== 'running') return;
+    const viewX = sign.x - this.cameras.main.scrollX;
+    if (viewX < -65 || viewX > 1025) return;
+    this.state = 'discovery';
+    this.freeze();
+    this.time.paused = true;
+    this.jumpRequestedAt = -9999;
+    const finish = (): boolean => {
+      if (this.state !== 'discovery' || this.fieldSign !== sign) return false;
+      const saved = recordDiscoveryStamp(this.level.id);
+      if (!this.collected.has('discovery-bonus')) {
+        this.collected.add('discovery-bonus');
+        this.addFlowers(3);
+        if (saved) this.saveProgress(null);
+      }
+      return saved;
+    };
+    const leave = (): void => {
+      if (this.state !== 'discovery' || this.fieldSign !== sign) return;
+      this.fieldPanel?.destroy();
+      this.fieldPanel = undefined;
+      this.fieldSign = undefined;
+      sign.disableInteractive();
+      const stamped = this.collected.has('discovery-bonus');
+      (sign.list[2] as Phaser.GameObjects.Text).setText(stamped ? 'Stamped ✓' : 'Trail ahead');
+      this.time.paused = false;
+      this.resumeWorld(0);
+      if (stamped && !prefersReducedMotion()) burst(this, sign.x, sign.y - 24, 7, 'sparkle-gold');
+    };
+    this.fieldPanel = openFieldPanel(DISCOVERIES[this.level.id], this.level.id, finish, leave, () => this.openPause());
+  }
+
+  private buildSpring(x: number): void {
+    const coil = this.add.graphics();
+    coil.fillStyle(0x674d56).fillRoundedRect(-37, -6, 74, 8, 4);
+    coil.lineStyle(5, 0x79496b);
+    coil.beginPath().moveTo(-18, -6).lineTo(18, -12).lineTo(-17, -17).lineTo(17, -22).strokePath();
+    coil.fillStyle(0x34785a).fillEllipse(0, -24, 78, 18);
+    coil.fillStyle(0x85cd85).fillEllipse(0, -28, 78, 16);
+    coil.lineStyle(3, 0x245a46).beginPath().moveTo(-9, -26).lineTo(0, -31).lineTo(9, -26).strokePath();
+    this.spring = this.add.container(x, GROUND_Y, [coil]).setDepth(13);
+  }
+
+  private launchSpring(onGround: boolean): void {
+    const pad = this.spring;
+    if (!pad || this.springUsed || !onGround || this.small || Math.abs(this.lyla.x - pad.x) > 9) return;
+    this.springUsed = true;
+    this.lyla.setVelocityY(-SPRING_LIFT);
+    this.jumpRequestedAt = -9999;
+    this.lastGroundedAt = -9999;
+    play('jump');
+    if (!prefersReducedMotion()) {
+      this.tweens.add({ targets: pad, scaleY: 0.55, duration: 75, yoyo: true, ease: 'Quad.easeOut' });
+      burst(this, pad.x, pad.y - 30, 5, 'sparkle-gold');
     }
   }
 
@@ -602,8 +699,14 @@ export class GameScene extends Phaser.Scene {
       kb.on('keydown-W', () => { if (this.state === 'running') this.requestJump(); });
       kb.on('keydown-DOWN', () => { if (this.state === 'running' && this.dangerActive()) this.shrink(); });
       kb.on('keydown-S', () => { if (this.state === 'running' && this.dangerActive()) this.shrink(); });
-      kb.on('keydown-P', () => this.openPause());
-      kb.on('keydown-ESC', () => this.openPause());
+      kb.on('keydown-E', (event: KeyboardEvent) => { if (!event.repeat) this.enterDiscovery(); });
+      const togglePause = (event: KeyboardEvent): void => {
+        if (event.repeat) return;
+        if (this.state === 'paused') this.resumePause?.();
+        else this.openPause();
+      };
+      kb.on('keydown-P', togglePause);
+      kb.on('keydown-ESC', togglePause);
     }
   }
 
@@ -708,6 +811,8 @@ export class GameScene extends Phaser.Scene {
     const danger = this.dangerActive();
     const bumped = time < this.bumpUntil;
     if (!bumped) body.setVelocityX(danger ? DANGER_SPEED : RUN_SPEED);
+
+    if (!bumped) this.launchSpring(onGround);
 
     // Forgiving jump: buffered taps and a little "coyote" time after leaving a ledge.
     if (time - this.jumpRequestedAt < 160 && time - this.lastGroundedAt < 120 && !bumped) this.doJump();
@@ -860,8 +965,11 @@ export class GameScene extends Phaser.Scene {
         play('flower');
         const img = f.img;
         this.tweens.killTweensOf(img);
-        this.tweens.add({ targets: img, y: img.y - 50, scale: 1.4, alpha: 0, duration: 320, onComplete: () => img.destroy() });
-        burst(this, f.data.x, f.img.y, 4, 'sparkle-gold');
+        if (prefersReducedMotion()) img.destroy();
+        else {
+          this.tweens.add({ targets: img, y: img.y - 50, scale: 1.4, alpha: 0, duration: 320, onComplete: () => img.destroy() });
+          burst(this, f.data.x, img.y, 4, 'sparkle-gold');
+        }
       }
     }
   }
@@ -869,12 +977,12 @@ export class GameScene extends Phaser.Scene {
   private addFlowers(n: number): void {
     this.flowerCount += n;
     this.hud.flowers.setText(String(this.flowerCount));
-    this.tweens.add({ targets: [this.hud.flowers, this.hud.icon], scale: 1.3, duration: 120, yoyo: true });
+    if (!prefersReducedMotion()) this.tweens.add({ targets: [this.hud.flowers, this.hud.icon], scale: 1.3, duration: 120, yoyo: true });
   }
 
   private pickBead(entry: { data: Collectible; img: Phaser.GameObjects.Image; picked: boolean }, tapped: boolean): void {
     if (entry.picked) return;
-    if (tapped && ['spelling', 'puzzle', 'paused', 'rescue', 'done'].includes(this.state)) return;
+    if (tapped && ['spelling', 'discovery', 'puzzle', 'paused', 'rescue', 'done'].includes(this.state)) return;
     entry.picked = true;
     this.collected.add(entry.data.id);
     play(this.pickups.sound);
@@ -1561,6 +1669,7 @@ export class GameScene extends Phaser.Scene {
 
   private openPause(): void {
     if (this.overlay || this.state === 'spelling' || this.state === 'done' || this.state === 'paused') return;
+    if (this.state === 'discovery') this.fieldPanel?.suspend();
     this.stateBeforePause = this.state;
     this.state = 'paused';
     const wasFrozen = this.physics.world.isPaused;
@@ -1579,15 +1688,22 @@ export class GameScene extends Phaser.Scene {
     root.add([dim, panel, title, note]);
 
     const resume = (): void => {
+      if (this.overlay !== root) return;
+      this.resumePause = undefined;
       root.destroy();
       this.overlay = undefined;
+      this.state = this.stateBeforePause;
+      if (this.state === 'discovery') {
+        this.fieldPanel?.resume();
+        return;
+      }
       this.time.paused = false;
       this.tweens.resumeAll();
       this.anims.resumeAll();
       if (!wasFrozen) this.physics.resume();
-      this.state = this.stateBeforePause;
       if (this.state === 'running') this.graceUntil = this.time.now + 600;
     };
+    this.resumePause = resume;
     const prefs = loadPrefs();
     const soundLabel = (on: boolean): string => `🔊 Sounds: ${on ? 'On' : 'Off'}`;
     const narrLabel = (on: boolean): string => `🗣 Story voice: ${on ? 'On' : 'Off'}`;
