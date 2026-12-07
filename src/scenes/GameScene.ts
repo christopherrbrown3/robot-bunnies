@@ -138,9 +138,12 @@ export class GameScene extends Phaser.Scene {
   }
 
   preload(): void {
-    const next = peekCampaign()?.nextLevelIndex ?? 0;
-    const level = levels[next] ?? levels[0];
-    preloadIllustration(this, level.play.scene);
+    try {
+      const next = peekCampaign()?.nextLevelIndex ?? 0;
+      preloadIllustration(this, (levels[next] ?? levels[0]).play.scene);
+    } catch {
+      // create() handles unavailable spelling data and returns to the title.
+    }
   }
 
   create(): void {
