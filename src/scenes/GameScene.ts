@@ -14,13 +14,13 @@ import Phaser from 'phaser';
 import levelsJson from '../content/levels.json';
 import type { LevelOutline } from '../content/types';
 import { buildLayout, GROUND_Y, LYLA_START_X, type Collectible, type Hazard, type LevelLayout } from '../game/levelPlan';
-import { ParallaxLayer, THEMES, addGround, ensureThemeArt, type Ambient, type Theme } from '../game/themes';
+import { ParallaxLayer, THEMES, addGround, ensureThemeArt, preloadIllustration, type Ambient, type Theme } from '../game/themes';
 import { BUNNY_HEADROOM, PAINT_DOOR_PAD, blockTexture, gateTexture, platformTexture } from '../game/art';
 import { ELF_KEYS } from '../game/christmasArt';
 import { burst, makeBubble, makeButton, makePanel, pinToScreen, textStyle } from '../game/ui';
 import { COVER_HEIGHT, EXTRA_HEIGHT, LOGICAL_HEIGHT, setupCamera } from '../game/hidpi';
 import {
-  CAMPAIGN_LEVEL_COUNT, addCampaignFlag, getOrStartCampaign, markCampaignLevelComplete,
+  CAMPAIGN_LEVEL_COUNT, addCampaignFlag, getOrStartCampaign, markCampaignLevelComplete, peekCampaign,
   prioritizeCurrentWeek, resolveCampaignPrompt, saveLevelProgress, type LevelProgress, type SavedCampaign
 } from '../spelling/campaign';
 import { punctuationInLists } from '../spelling/store';
@@ -137,6 +137,12 @@ export class GameScene extends Phaser.Scene {
     this.state = 'intro';
   }
 
+  preload(): void {
+    const next = peekCampaign()?.nextLevelIndex ?? 0;
+    const level = levels[next] ?? levels[0];
+    preloadIllustration(this, level.play.scene);
+  }
+
   create(): void {
     try {
       this.campaign = getOrStartCampaign();
@@ -192,7 +198,7 @@ export class GameScene extends Phaser.Scene {
   // ------------------------------------------------------------------ build
 
   private buildBackground(): void {
-    const art = ensureThemeArt(this, this.level.play.scene);
+    const art = ensureThemeArt(this, this.level.play.scene, true);
     // Screen-fixed backdrop layers sit EXTRA_HEIGHT lower to line up with the world; the far
     // layer is that much taller, so its sky reaches the top of the screen.
     this.far = new ParallaxLayer(this, art.far, (540 + EXTRA_HEIGHT) / 2, -30);
@@ -551,23 +557,25 @@ export class GameScene extends Phaser.Scene {
 
   private buildHud(): void {
     const depth = 500;
-    this.add.image(80, 37, 'hud-pill').setScrollFactor(0).setDepth(depth);
+    const rail = this.add.graphics().setScrollFactor(0).setDepth(depth);
+    rail.fillStyle(0x30233e, 0.96).fillRoundedRect(14, 12, 112, 50, 14);
+    rail.fillStyle(0x30233e, 0.96).fillRoundedRect(250, 10, 460, 54, 13);
+    rail.lineStyle(1, 0xf5dca7, 0.9).strokeRoundedRect(14, 12, 112, 50, 14);
+    rail.strokeRoundedRect(250, 10, 460, 54, 13);
     const icon = this.add.image(42, 37, 'flower-icon').setScrollFactor(0).setDepth(depth + 1);
-    const flowers = this.add.text(66, 37, String(this.flowerCount), textStyle(28, '#c0307a')).setOrigin(0, 0.5).setScrollFactor(0).setDepth(depth + 1);
+    const flowers = this.add.text(66, 37, String(this.flowerCount), textStyle(26, '#fff4d9')).setOrigin(0, 0.5).setScrollFactor(0).setDepth(depth + 1);
 
-    const darkHud = this.theme.hudText.toLowerCase() === '#ffffff';
-    this.add.text(480, 22, `Level ${this.level.id}: ${this.level.title}`, textStyle(20, this.theme.hudText, true, {
-      stroke: darkHud ? '#2a1f5c' : '#ffffff', strokeThickness: 5
-    })).setOrigin(0.5, 0.5).setScrollFactor(0).setDepth(depth);
+    this.add.text(480, 27, `${this.level.id} · ${this.level.title}`, textStyle(19, '#fff4d9'))
+      .setOrigin(0.5).setScrollFactor(0).setDepth(depth + 1);
 
     const barX = 330, barW = 300;
-    this.add.image(barX + barW / 2, 48, 'hud-bar').setScrollFactor(0).setDepth(depth);
+    rail.fillStyle(0x7e617f).fillRoundedRect(barX, 45, barW, 6, 3);
     const tx = barX + (this.layout.trigger.x / this.layout.length) * barW;
-    this.add.image(tx, 48, 'sparkle-gold').setScale(0.8).setScrollFactor(0).setDepth(depth + 1);
+    this.add.image(tx, 48, 'sparkle-gold').setScale(0.72).setScrollFactor(0).setDepth(depth + 1);
     this.add.image(barX + barW, 48, 'portal').setScale(0.14).setScrollFactor(0).setDepth(depth + 1);
     const marker = this.add.circle(barX, 48, 8, 0xff5fae).setStrokeStyle(3, 0xffffff).setScrollFactor(0).setDepth(depth + 2);
 
-    const pause = makeButton(this, 912, 40, 76, 58, 'II', () => this.openPause(), { color: 0x7445c5, fontSize: 26 });
+    const pause = makeButton(this, 897, 37, 104, 50, 'Pause', () => this.openPause(), { color: 0x30233e, fontSize: 20 });
     pause.setScrollFactor(0).setDepth(depth);
     this.hud = { flowers, marker, barX, barW, icon };
   }
@@ -623,7 +631,10 @@ export class GameScene extends Phaser.Scene {
       this.state = 'running';
       this.graceUntil = this.time.now + 800;
       this.lyla.play('lyla-run', true);
-      if (this.level.id <= 2) this.showTip('jump', 'Tap anywhere to jump!', 480, 150, 2600);
+      if (this.level.id <= 2) {
+        const jumpTip = window.matchMedia('(pointer: coarse)').matches ? 'Tap anywhere to jump!' : 'Tap or press Space to jump!';
+        this.showTip('jump', jumpTip, 480, 150, 2600);
+      }
     });
   }
 

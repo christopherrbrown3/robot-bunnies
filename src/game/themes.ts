@@ -944,10 +944,47 @@ function paintForeground(ctx: Ctx, t: Theme): void {
 
 export interface ThemeArt { far: string; mid: string; ground: string; fg: string }
 
-export function ensureThemeArt(scene: Phaser.Scene, key: ThemeKey): ThemeArt {
+const ILLUSTRATIONS: Record<ThemeKey, string> = {
+  castle: 'castle',
+  rainbow: 'rainbow',
+  sky: 'rainbow',
+  garden: 'wilds',
+  night: 'night',
+  woodland: 'wilds',
+  zoo: 'zoo',
+  river: 'river',
+  orchard: 'wilds',
+  town: 'town',
+  meadow: 'wilds',
+  control: 'workshop',
+  final: 'final',
+  christmas: 'snow'
+};
+
+const illustrationKey = (name: string): string => `painted-scenery-${name}`;
+
+/** Load just the destination's painting before the scene is created. */
+export function preloadIllustration(scene: Phaser.Scene, theme: ThemeKey): void {
+  const name = ILLUSTRATIONS[theme];
+  const key = illustrationKey(name);
+  if (!scene.textures.exists(key)) {
+    scene.load.image(key, `${import.meta.env.BASE_URL}art/${name}.jpg`);
+  }
+}
+
+export function ensureThemeArt(scene: Phaser.Scene, key: ThemeKey, useIllustration = false): ThemeArt {
   const t = THEMES[key];
-  const far = `bg-far-${key}`, mid = `bg-mid-${key}`, ground = `ground-${key}`, fg = `bg-fg-${key}`;
+  const painting = illustrationKey(ILLUSTRATIONS[key]);
+  const painted = useIllustration && scene.textures.exists(painting);
+  const far = painted ? painting : `bg-far-${key}`;
+  const mid = `bg-mid-${key}`, ground = `ground-${key}`, fg = `bg-fg-${key}`;
   // Free other themes' large backgrounds and props (older iPads have little GPU memory).
+  if (useIllustration) {
+    for (const name of new Set(Object.values(ILLUSTRATIONS))) {
+      const texture = illustrationKey(name);
+      if (texture !== painting && scene.textures.exists(texture)) scene.textures.remove(texture);
+    }
+  }
   for (const other of Object.keys(THEMES)) {
     if (other === key) continue;
     for (const k of [`bg-far-${other}`, `bg-mid-${other}`, `bg-fg-${other}`]) if (scene.textures.exists(k)) scene.textures.remove(k);
@@ -955,30 +992,45 @@ export function ensureThemeArt(scene: Phaser.Scene, key: ThemeKey): ThemeArt {
   freeThemeProps(scene, key);
   if (key === 'christmas') ensureChristmasArt(scene); else freeChristmasArt(scene);
   // Taller screens: the far backdrop is EXTRA_HEIGHT taller, with the extra sky at the top.
-  makeTexture(scene, far, 960, 540 + EXTRA_HEIGHT, ctx => { ctx.translate(0, EXTRA_HEIGHT); paintFar(ctx, t, EXTRA_HEIGHT); });
+  if (!painted) {
+    makeTexture(scene, far, 960, 540 + EXTRA_HEIGHT, ctx => { ctx.translate(0, EXTRA_HEIGHT); paintFar(ctx, t, EXTRA_HEIGHT); });
+  }
   makeTexture(scene, mid, 960, 260, ctx => paintMid(ctx, t));
   makeTexture(scene, ground, 128, 90, ctx => paintGround(ctx, t), true);
   makeTexture(scene, fg, 960, 70, ctx => paintForeground(ctx, t));
   return { far, mid, ground, fg };
 }
 
-/**
- * A screen-fixed parallax layer made of two copies of a 960px-wide image that
- * leapfrog as the camera scrolls (keeps hi-res art sharp on every device).
- */
+/** Screen-fixed art. Tileable scenery repeats; paintings pan within their edges. */
 export class ParallaxLayer {
-  private readonly parts: Phaser.GameObjects.Image[];
+  private readonly first: Phaser.GameObjects.Image;
+  private readonly second?: Phaser.GameObjects.Image;
+  private readonly pan: number = 0;
 
   constructor(scene: Phaser.Scene, key: string, centerY: number, depth: number) {
-    this.parts = [0, 1].map(() => scene.add.image(0, centerY, key).setScrollFactor(0).setDepth(depth).setOrigin(0, 0.5));
+    const addLayer = (): Phaser.GameObjects.Image =>
+      scene.add.image(0, centerY, key).setScrollFactor(0).setDepth(depth).setOrigin(0, 0.5);
+    this.first = addLayer();
+    if (key.startsWith('painted-scenery-')) {
+      const height = 540 + EXTRA_HEIGHT;
+      const width = Math.max(1040, height * this.first.width / this.first.height);
+      this.first.setDisplaySize(width, width * this.first.height / this.first.width);
+      this.pan = width - 960;
+    } else {
+      this.second = addLayer();
+    }
     this.set(0);
   }
 
   /** Offset in logical pixels the layer has scrolled. */
   set(offset: number): void {
+    if (!this.second) {
+      this.first.x = -this.pan * (1 - Math.exp(-Math.max(0, offset) / 360));
+      return;
+    }
     const x = -(((offset % 960) + 960) % 960);
-    this.parts[0].x = Math.round(x * RES) / RES;
-    this.parts[1].x = this.parts[0].x + 960;
+    this.first.x = Math.round(x * RES) / RES;
+    this.second.x = this.first.x + 960;
   }
 }
 
