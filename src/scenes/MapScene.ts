@@ -9,7 +9,7 @@ import { getActiveWeek, loadSpellingData } from '../spelling/store';
 import { loadPrefs, prefersReducedMotion } from '../audio/prefs';
 import { CUTSCENES, STORYBOOK_ORDER } from '../game/cutscenes';
 import { actForLevel, storyActs, type StoryAct } from '../game/storyActs';
-import { discoveryStampIds, hasDiscoveries } from '../game/storybookStamps';
+import { readDiscoveryStamps } from '../game/discoveries';
 import {
   BAND, CREAM, CREAM_CSS, FocusNav, GOLD, INK, INK_CSS, PAPER, PLUM_SOFT, PLUM_SOFT_CSS, RASPBERRY, RASPBERRY_CSS, TEAL,
   addStoryUpdateButton, makeStoryButton, paperTexture, serifStyle, type Focusable
@@ -136,7 +136,7 @@ export class MapScene extends Phaser.Scene {
     const current = Math.min(campaign.nextLevelIndex, CAMPAIGN_LEVEL_COUNT - 1);
     const calm = prefersReducedMotion();
     const acts = storyActs(CAMPAIGN_LEVEL_COUNT);
-    const stamps = discoveryStampIds();
+    const stamps = new Set(readDiscoveryStamps());
     const nav = this.nav = new FocusNav(this);
     generateMapBits(this);
 
@@ -148,14 +148,14 @@ export class MapScene extends Phaser.Scene {
     this.add.text(46, 66 + hy, `${week?.label ?? ''} · Adventure #${campaign.runNumber + 1}`, serifStyle(15, PLUM_SOFT_CSS, { fontStyle: 'italic' })).setOrigin(0, 0.5);
     const flowers = campaign.totalFlowers + (campaign.level?.flowers ?? 0);
     const found = levels.filter(l => stamps.has(l.id)).length;
-    const pillW = hasDiscoveries ? 176 : 112;
+    const pillW = 176;
     const pill = this.add.graphics({ x: 924 - pillW, y: 22 + hy });
     pill.fillStyle(INK, 0.3).fillRoundedRect(2, 4, pillW, 40, 20);
     pill.fillStyle(CREAM, 1).fillRoundedRect(0, 0, pillW, 40, 20);
     pill.lineStyle(2.5, INK, 1).strokeRoundedRect(0, 0, pillW, 40, 20);
     this.add.image(924 - pillW + 26, 42 + hy, 'flower-icon').setScale(0.8);
     this.add.text(924 - pillW + 46, 42 + hy, String(flowers), textStyle(22, RASPBERRY_CSS)).setOrigin(0, 0.5);
-    if (hasDiscoveries) {
+    {
       this.add.image(924 - 62, 42 + hy, 'sb-stamp').setScale(1.2);
       this.add.text(924 - 46, 42 + hy, String(found), textStyle(22, INK_CSS)).setOrigin(0, 0.5);
     }
@@ -266,7 +266,7 @@ export class MapScene extends Phaser.Scene {
     this.infoChapter.setText(`CHAPTER ${act.numeral} · ${act.title.toUpperCase()}`).setColor(act.deep);
     this.infoTitle.setText(`Level ${level.id} · ${level.title}`);
     if (this.infoTitle.width > 548) this.infoTitle.setScale(548 / this.infoTitle.width); else this.infoTitle.setScale(1);
-    const extra = discoveryStampIds().has(level.id) ? '  ★ Discovery found' : '';
+    const extra = new Set(readDiscoveryStamps()).has(level.id) ? '  ★ Discovery found' : '';
     this.infoSub.setText(`${level.setting}. ${level.play.trigger.title}${extra}`);
     if (this.infoSub.width > 548) this.infoSub.setScale(548 / this.infoSub.width); else this.infoSub.setScale(1);
     this.infoStatus.setText(done ? '✓ Done' : next ? '★ Next up!' : `🔒 After Level ${campaign.nextLevelIndex + 1}`)
