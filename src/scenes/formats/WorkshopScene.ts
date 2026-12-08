@@ -54,7 +54,11 @@ const ROBOT: Layout = {
   ]
 };
 
-const TILE = 100;
+/** On 4:3 screens the design area is stretched vertically about its middle so content fills the taller canvas. */
+const STRETCH = 1 + EXTRA_HEIGHT / 500;
+const ty = (y: number): number => 270 + (y - 270) * STRETCH;
+const POT_SCALE = 1.2;
+const PETAL_COLORS = [0xff8fc0, 0xb779d6, 0xffa53d];
 const FLOWER_KEYS = ['flower', 'flower-b', 'flower-c'];
 
 interface Piece {
@@ -85,6 +89,9 @@ export class WorkshopScene extends FormatScene {
   private selected?: Piece;
   private held?: { piece: Piece; dx: number; dy: number; sx: number; sy: number; moved: boolean };
   private celebrating = false;
+  private tile = 100;
+  private lyla!: Phaser.GameObjects.Image;
+  private gears: Phaser.GameObjects.Graphics[] = [];
 
   constructor() {
     super('FormatWorkshop');
@@ -97,19 +104,24 @@ export class WorkshopScene extends FormatScene {
     this.selected = undefined;
     this.held = undefined;
     this.celebrating = false;
+    this.gears = [];
   }
 
   protected buildFormat(): void {
     setupCamera(this);
-    this.layout = this.level.id === 17 ? ROBOT : POTS;
+    const base = this.level.id === 17 ? ROBOT : POTS;
+    const pots = base.kind === 'pots';
+    this.tile = pots ? 118 : 112;
+    this.layout = { ...base, slots: base.slots.map(sl => ({ ...sl, x: pots ? sl.x - 40 : sl.x, y: ty(sl.y) })) };
     this.nav = new FocusNav(this);
     this.drawBackdrop();
-    this.add.text(480, 40, this.layout.title, textStyle(32, '#ffffff', true, { stroke: '#3d2560', strokeThickness: 6 })).setOrigin(0.5).setDepth(5);
+    this.buildLyla();
+    this.add.text(480, ty(40), this.layout.title, textStyle(32, '#ffffff', true, { stroke: '#3d2560', strokeThickness: 6 })).setOrigin(0.5).setDepth(5);
 
     this.layout.slots.forEach(s => this.buildSpot(s));
     this.buildTray();
 
-    const hear = makeButton(this, 880, 44, 100, 64, '🔊', () => this.say(this.layout.intro), { color: 0x8f53b5, fontSize: 28 }).setDepth(5);
+    const hear = makeButton(this, 880, ty(44), 100, 64, '🔊', () => this.say(this.layout.intro), { color: 0x8f53b5, fontSize: 28 }).setDepth(5);
     this.nav.add({ target: hear, w: 100, h: 64, label: () => 'Hear the instructions again', activate: () => this.say(this.layout.intro) });
 
     this.input.on('pointermove', (p: Phaser.Input.Pointer) => this.onMove(p));
@@ -124,25 +136,120 @@ export class WorkshopScene extends FormatScene {
   private drawBackdrop(): void {
     const pots = this.layout.kind === 'pots';
     const g = this.add.graphics().setDepth(-1000);
-    const top = pots ? 0xcdf0d8 : 0x6c5fa8;
-    const bottom = pots ? 0xfff6d6 : 0xb9a6e8;
+    const top = pots ? 0xbfe9d2 : 0x5a4d98;
+    const bottom = pots ? 0xfff3cf : 0xb9a6e8;
     g.fillGradientStyle(top, top, bottom, bottom, 1).fillRect(0, -EXTRA_HEIGHT, 960, COVER_HEIGHT);
     g.setScrollFactor(0, 0).setPosition(0, 0);
-    const lines = this.add.graphics().setDepth(-999);
-    if (pots) {
-      // Greenhouse glass panes.
-      lines.lineStyle(4, 0xffffff, 0.45);
-      for (let x = 0; x <= 960; x += 160) lines.lineBetween(x, -EXTRA_HEIGHT, x, 470);
-      for (let y = 80; y < 470; y += 130) lines.lineBetween(0, y, 960, y);
-      lines.fillStyle(0xa8764a, 1).fillRect(0, 440, 960, 100 + EXTRA_HEIGHT);
-      lines.fillStyle(0x8a5b36, 1).fillRect(0, 440, 960, 14);
-    } else {
-      // Pegboard wall and workbench floor.
-      lines.fillStyle(0xffffff, 0.16);
-      for (let x = 20; x < 960; x += 40) for (let y = -EXTRA_HEIGHT + 20; y < 440; y += 40) lines.fillCircle(x, y, 4);
-      lines.fillStyle(0x4a3d7a, 1).fillRect(0, 462, 960, 80 + EXTRA_HEIGHT);
-      lines.fillStyle(0x62529b, 1).fillRect(0, 462, 960, 12);
+    const d = this.add.graphics().setDepth(-999);
+    const t = -EXTRA_HEIGHT / 2;
+    if (pots) this.drawGreenhouse(d, t); else this.drawGadgetWall(d, t);
+  }
+
+  private drawGreenhouse(d: Phaser.GameObjects.Graphics, top: number): void {
+    const bench = ty(440);
+    // Sunshine through the roof.
+    d.fillStyle(0xfff3a0, 0.35).fillCircle(820, top + 20, 150);
+    d.fillStyle(0xfff3a0, 0.5).fillCircle(820, top + 20, 90);
+    // Glass panes with a white frame.
+    d.lineStyle(5, 0xffffff, 0.55);
+    for (let x = 0; x <= 960; x += 160) d.lineBetween(x, top, x, bench);
+    for (let y = ty(80); y < bench; y += 130 * STRETCH) d.lineBetween(0, y, 960, y);
+    d.fillStyle(0xffffff, 0.2);
+    for (let x = 20; x < 960; x += 320) d.fillPoints([
+      new Phaser.Math.Vector2(x, top), new Phaser.Math.Vector2(x + 40, top),
+      new Phaser.Math.Vector2(x - 60, bench), new Phaser.Math.Vector2(x - 100, bench)], true);
+    // Hanging vines.
+    for (const x of [70, 230, 730]) {
+      d.lineStyle(3, 0x4f9a52, 1).lineBetween(x, top, x, top + 36 + (x % 3) * 22);
+      for (let i = 0; i < 4; i++) d.fillStyle(i % 2 ? 0x62b565 : 0x4f9a52, 1).fillEllipse(x + (i % 2 ? 9 : -9), top + 20 + i * 14, 20, 11);
     }
+    // A wooden shelf of little potted plants, behind everything.
+    const shelf = ty(284);
+    for (let x = 36; x < 940; x += 78) {
+      const h = 22 + ((x * 7) % 5) * 7;
+      d.fillStyle(0xc87a50, 1).fillRoundedRect(x - 16, shelf - 24, 32, 24, 4);
+      d.fillStyle(0x5aa862, 1).fillEllipse(x, shelf - 24 - h / 2, 26, h + 8);
+      if ((x / 78) % 2 < 1) d.fillStyle(PETAL_COLORS[Math.floor(x / 78) % 3], 1).fillCircle(x, shelf - 24 - h, 8);
+    }
+    d.fillStyle(0xa8764a, 1).fillRect(0, shelf, 960, 12);
+    d.fillStyle(0x8a5b36, 1).fillRect(0, shelf + 12, 960, 5);
+    // Big leafy corner plants.
+    for (const [x, flip] of [[24, 1], [936, -1]] as const) {
+      for (let i = 0; i < 5; i++) d.fillStyle(i % 2 ? 0x4f9a52 : 0x62b565, 1).fillEllipse(x + flip * (i * 14), bench - 40 - i * 34, 70, 24);
+    }
+    // The potting bench.
+    d.fillStyle(0xa8764a, 1).fillRect(0, bench, 960, COVER_HEIGHT);
+    d.fillStyle(0x8a5b36, 1).fillRect(0, bench, 960, 14);
+    d.fillStyle(0x000000, 0.08).fillRect(0, bench + 14, 960, 10);
+    for (let x = 80; x < 960; x += 200) d.lineStyle(2, 0x8a5b36, 0.5).lineBetween(x, bench + 30, x + 60, bench + 30);
+  }
+
+  private drawGadgetWall(d: Phaser.GameObjects.Graphics, top: number): void {
+    const floor = ty(462);
+    // Pegboard dots.
+    d.fillStyle(0xffffff, 0.14);
+    for (let x = 20; x < 960; x += 40) for (let y = top + 20; y < floor; y += 40) d.fillCircle(x, y, 4);
+    // Tool silhouettes hanging on the board.
+    d.lineStyle(7, 0xffffff, 0.22);
+    d.lineBetween(900, ty(210), 900, ty(330)); d.fillStyle(0xffffff, 0.22).fillCircle(900, ty(205), 16);
+    d.lineBetween(330, ty(270), 360, ty(230)); d.strokeCircle(366, ty(222), 12);
+    // A glowing monitor between the parts and the robot.
+    const mx = 400, my = ty(150);
+    d.fillStyle(0x2c2352, 1).fillRoundedRect(mx - 70, my - 52, 140, 104, 12);
+    d.fillStyle(0x7fe6d8, 0.9).fillRoundedRect(mx - 60, my - 42, 120, 84, 8);
+    d.lineStyle(4, 0x2c2352, 0.8).beginPath().moveTo(mx - 44, my + 4).lineTo(mx - 22, my - 16).lineTo(mx, my + 14).lineTo(mx + 22, my - 22).lineTo(mx + 44, my + 2).strokePath();
+    d.fillStyle(0x2c2352, 1).fillRect(mx - 8, my + 52, 16, 12).fillRoundedRect(mx - 30, my + 62, 60, 8, 4);
+    // Shelf with little gadget jars.
+    const shelf = ty(110);
+    d.fillStyle(0x6a5aa8, 1).fillRect(745, shelf, 215, 10);
+    for (let i = 0; i < 4; i++) {
+      const x = 780 + i * 52;
+      d.fillStyle([0xffd96b, 0xff8fc0, 0x7fe6d8, 0xf5a65b, 0xa9c8ff][i], 1).fillRoundedRect(x - 18, shelf - 34, 36, 34, 8);
+      d.fillStyle(0xffffff, 0.45).fillRoundedRect(x - 12, shelf - 28, 10, 22, 4);
+    }
+    // Cables dangling from the top.
+    d.lineStyle(5, 0xffd96b, 0.6).beginPath().moveTo(180, top).lineTo(180, top + 30).lineTo(210, top + 56).lineTo(210, top + 90).strokePath();
+    d.lineStyle(5, 0xff8fc0, 0.6).beginPath().moveTo(520, top).lineTo(520, top + 24).lineTo(496, top + 50).strokePath();
+    // The workbench.
+    d.fillStyle(0x4a3d7a, 1).fillRect(0, floor, 960, COVER_HEIGHT);
+    d.fillStyle(0x62529b, 1).fillRect(0, floor, 960, 12);
+    d.fillStyle(0xffffff, 0.12).fillRect(0, floor + 12, 960, 3);
+    // Slowly turning gears.
+    this.addGear(372, ty(395), 46, 0xf0b44c, 1);
+    this.addGear(448, ty(362), 30, 0x7fe6d8, -1.6);
+    this.addGear(430, ty(430), 24, 0xff8fc0, 1.4);
+  }
+
+  private addGear(x: number, y: number, r: number, color: number, speed: number): void {
+    const g = this.add.graphics({ x, y }).setDepth(-998).setAlpha(0.9);
+    const pts: Phaser.Math.Vector2[] = [];
+    const teeth = 10;
+    for (let i = 0; i < teeth * 4; i++) {
+      const a = (i / (teeth * 4)) * Math.PI * 2;
+      const rr = Math.floor(i / 2) % 2 ? r : r * 0.8;
+      pts.push(new Phaser.Math.Vector2(Math.cos(a) * rr, Math.sin(a) * rr));
+    }
+    g.fillStyle(color, 1).fillPoints(pts, true);
+    g.fillStyle(0x4a3d7a, 1).fillCircle(0, 0, r * 0.32);
+    this.gears.push(g);
+    if (!prefersReducedMotion()) this.tweens.add({ targets: g, angle: speed * 360, duration: 24000, repeat: -1 });
+  }
+
+  /** Lyla watches from the corner and cheers when a picture lands in the right place. */
+  private buildLyla(): void {
+    const pots = this.layout.kind === 'pots';
+    this.lyla = this.add.image(888, ty(pots ? 447 : 455) + 12, 'lyla-stand').setOrigin(0.5, 0.93).setDepth(12).setScale(1.15);
+    if (!prefersReducedMotion()) {
+      this.tweens.add({ targets: this.lyla, scaleY: 1.15 * 1.02, duration: 1400, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    }
+  }
+
+  private cheer(): void {
+    const y = this.lyla.y;
+    this.lyla.setTexture('lyla-cheer');
+    this.time.delayedCall(1100, () => { if (!this.celebrating) this.lyla.setTexture('lyla-stand'); });
+    if (prefersReducedMotion()) return;
+    this.tweens.add({ targets: this.lyla, y: y - 26, duration: 160, yoyo: true, repeat: 1, ease: 'Quad.easeOut', onComplete: () => this.lyla.setY(y) });
   }
 
   // ------------------------------------------------------------ build
@@ -165,10 +272,11 @@ export class WorkshopScene extends FormatScene {
       g.lineStyle(4, 0xffffff, 0.75).strokeRoundedRect(-slot.w / 2, -slot.h / 2, slot.w, slot.h, 16);
       c.add([g, this.add.text(0, 0, label, textStyle(slot.w < 100 ? 34 : 46, '#ffffff', true, { stroke: '#3d2560', strokeThickness: 5 })).setOrigin(0.5)]);
     }
+    if (pots) c.setScale(POT_SCALE);
     c.setSize(slot.w, slot.h).setInteractive({ useHandCursor: true });
     const spot: Spot = {
       slot, c, count: 0, pieces: [],
-      focus: { target: c, w: slot.w, h: slot.h, label: () => slot.label, activate: () => this.onSpotChosen(spot) }
+      focus: { target: c, w: slot.w * (pots ? POT_SCALE : 1), h: slot.h * (pots ? POT_SCALE : 1), label: () => slot.label, activate: () => this.onSpotChosen(spot) }
     };
     c.on('pointerdown', () => this.onSpotChosen(spot));
     this.spots.push(spot);
@@ -178,18 +286,19 @@ export class WorkshopScene extends FormatScene {
   private buildTray(): void {
     const pots = this.layout.kind === 'pots';
     this.layout.items.forEach((item, i) => {
-      const hx = pots ? 130 + i * 140 : 90 + (i % 2) * 130;
-      const hy = pots ? 170 : 150 + Math.floor(i / 2) * 125;
+      const hx = pots ? 480 + (i - 2.5) * 148 : 88 + (i % 2) * 138;
+      const hy = ty(pots ? 165 : 150 + Math.floor(i / 2) * 125);
       const c = this.add.container(hx, hy).setDepth(10);
       const bg = this.add.graphics();
       const ring = this.add.graphics().setVisible(false);
-      ring.lineStyle(6, 0xe0a92e, 1).strokeRoundedRect(-TILE / 2 - 6, -TILE / 2 - 6, TILE + 12, TILE + 12, 20);
-      const pic = this.add.text(0, pots ? 6 : 0, item.emoji, textStyle(54, '#3d2560')).setOrigin(0.5);
+      const T = this.tile;
+      ring.lineStyle(6, 0xe0a92e, 1).strokeRoundedRect(-T / 2 - 6, -T / 2 - 6, T + 12, T + 12, 20);
+      const pic = this.add.text(0, pots ? 8 : 0, item.emoji, textStyle(Math.round(T * 0.55), '#3d2560')).setOrigin(0.5);
       c.add([bg, ring, pic]);
-      c.setSize(TILE, TILE + 8).setInteractive({ useHandCursor: true });
+      c.setSize(T, T + 8).setInteractive({ useHandCursor: true });
       const piece: Piece = {
         item, c, bg, pic, ring, hx, hy, placed: false,
-        focus: { target: c, w: TILE, h: TILE, label: () => item.name, activate: () => this.toggleSelect(piece, true) }
+        focus: { target: c, w: T, h: T, label: () => item.name, activate: () => this.toggleSelect(piece, true) }
       };
       this.drawTile(piece);
       c.on('pointerdown', (p: Phaser.Input.Pointer) => this.onDown(piece, p));
@@ -200,11 +309,12 @@ export class WorkshopScene extends FormatScene {
 
   private drawTile(p: Piece): void {
     const pots = this.layout.kind === 'pots';
+    const T = this.tile;
     p.bg.clear();
-    p.bg.fillStyle(0x000000, 0.18).fillRoundedRect(-TILE / 2 + 3, -TILE / 2 + 6, TILE, TILE, 16);
-    p.bg.fillStyle(pots ? 0xfff3d6 : 0xe8f0ff, 1).fillRoundedRect(-TILE / 2, -TILE / 2, TILE, TILE, 16);
-    p.bg.lineStyle(4, pots ? 0xd9a34a : 0x6e8fcf, 1).strokeRoundedRect(-TILE / 2, -TILE / 2, TILE, TILE, 16);
-    if (pots) p.bg.fillStyle(0xf59ec4, 1).fillRoundedRect(-TILE / 2 + 4, -TILE / 2 + 4, TILE - 8, 20, 10);
+    p.bg.fillStyle(0x000000, 0.18).fillRoundedRect(-T / 2 + 3, -T / 2 + 6, T, T, 16);
+    p.bg.fillStyle(pots ? 0xfff3d6 : 0xe8f0ff, 1).fillRoundedRect(-T / 2, -T / 2, T, T, 16);
+    p.bg.lineStyle(4, pots ? 0xd9a34a : 0x6e8fcf, 1).strokeRoundedRect(-T / 2, -T / 2, T, T, 16);
+    if (pots) p.bg.fillStyle(0xf59ec4, 1).fillRoundedRect(-T / 2 + 4, -T / 2 + 4, T - 8, 20, 10);
   }
 
   // ------------------------------------------------------------ input
@@ -247,8 +357,9 @@ export class WorkshopScene extends FormatScene {
     let best: Spot | undefined;
     let bestD = Infinity;
     for (const s of this.spots) {
+      const k = this.layout.kind === 'pots' ? POT_SCALE : 1;
       const dx = Math.abs(x - s.slot.x), dy = Math.abs(y - s.slot.y);
-      if (dx > s.slot.w / 2 + 30 || dy > s.slot.h / 2 + 30) continue;
+      if (dx > (s.slot.w * k) / 2 + 30 || dy > (s.slot.h * k) / 2 + 30) continue;
       const d = dx + dy;
       if (d < bestD) { best = s; bestD = d; }
     }
@@ -316,9 +427,10 @@ export class WorkshopScene extends FormatScene {
     const done = (): void => { if (this.layout.kind === 'robot') this.snapRobotPart(piece, spot, quick); else this.growFlower(piece, spot, n, quick); };
     const to = this.layout.kind === 'robot'
       ? { x: spot.slot.x, y: spot.slot.y }
-      : { x: spot.slot.x + (n ? 30 : -30), y: spot.slot.y - 30 };
+      : { x: spot.slot.x + (n ? 36 : -36), y: spot.slot.y - 36 };
     if (quick) { piece.c.setPosition(to.x, to.y); done(); }
     else this.tweens.add({ targets: piece.c, x: to.x, y: to.y, duration: 240, ease: 'Cubic.easeOut', onComplete: done });
+    if (!instant) this.cheer();
     this.afterPlace(spot, instant);
   }
 
@@ -343,15 +455,15 @@ export class WorkshopScene extends FormatScene {
 
   /** The packet drops into the pot and a flower grows. */
   private growFlower(piece: Piece, spot: Spot, n: number, quick: boolean): void {
-    const fx = spot.slot.x + (n ? 36 : -36);
-    const rim = spot.slot.y - 48;
-    const top = rim - 78 - n * 18;
+    const fx = spot.slot.x + (n ? 44 : -44);
+    const rim = spot.slot.y - 48 * POT_SCALE;
+    const top = rim - 96 - n * 20;
     piece.c.disableInteractive();
     const stem = this.add.graphics().setDepth(1);
-    stem.lineStyle(7, 0x3f9a4c, 1).lineBetween(fx, rim, fx, top + 14);
+    stem.lineStyle(7, 0x3f9a4c, 1).lineBetween(fx, rim, fx, top + 18);
     stem.fillStyle(0x4cb25a, 1).fillEllipse(fx + (n ? 16 : -16), (rim + top) / 2 + 6, 26, 12);
     const flower = this.add.image(fx, top, FLOWER_KEYS[(n + spot.slot.letter.charCodeAt(0)) % 3]).setDepth(1);
-    const size = 70 / flower.width;
+    const size = 92 / flower.width;
     if (quick) {
       piece.c.setVisible(false);
       flower.setScale(size);
@@ -385,10 +497,15 @@ export class WorkshopScene extends FormatScene {
     this.celebrating = true;
     void this.sayLine(this.layout.done);
     play('correct');
+    this.lyla.setTexture('lyla-cheer');
     if (this.layout.kind === 'pots') flowerShower(this, 480, 300);
+    if (this.layout.kind === 'pots' && !prefersReducedMotion()) {
+      this.tweens.killTweensOf(this.lyla);
+      this.tweens.add({ targets: this.lyla, y: this.lyla.y - 22, duration: 300, yoyo: true, repeat: -1, ease: 'Quad.easeOut' });
+    }
     else this.wakeRobot();
     this.time.delayedCall(prefersReducedMotion() ? 300 : 900, () => {
-      const next = makeButton(this, 480, 497, 260, 64, 'Next ▶', () => void this.finishWithSpelling(), { color: 0x7445c5, fontSize: 28 }).setDepth(30);
+      const next = makeButton(this, 480, ty(497), 260, 64, 'Next ▶', () => void this.finishWithSpelling(), { color: 0x7445c5, fontSize: 28 }).setDepth(30);
       this.nav.add({ target: next, w: 260, h: 64, label: () => 'Next', activate: () => void this.finishWithSpelling() }, true);
     });
   }
@@ -410,8 +527,9 @@ export class WorkshopScene extends FormatScene {
       face.fillStyle(0xff6fb8, 1).fillCircle(slot.x, slot.y - 72, 8);
     }
     if (body) body.pic.setText('💛');
-    const lyla = this.add.image(870, 380, 'lyla-cheer').setDepth(12).setScale(this.layout.kind === 'robot' ? 1.1 : 1);
-    makeBubble(this, 850, 190, 'Beep boop! Hello, Lyla!', 200).setDepth(13);
+    const lyla = this.lyla;
+    lyla.setTexture('lyla-cheer');
+    makeBubble(this, 830, ty(190), 'Beep boop! Hello, Lyla!', 200).setDepth(13);
     flowerShower(this, 640, 200);
     if (prefersReducedMotion()) return;
     const arm = part('right arm');
@@ -419,7 +537,8 @@ export class WorkshopScene extends FormatScene {
     const robot: Phaser.GameObjects.GameObject[] = this.pieces.map(p => p.c);
     if (face) robot.push(face);
     this.tweens.add({ targets: robot.filter(o => o !== arm?.c), y: '-=16', duration: 320, yoyo: true, repeat: 3, ease: 'Quad.easeOut' });
-    this.tweens.add({ targets: lyla, y: 360, duration: 300, yoyo: true, repeat: -1, ease: 'Quad.easeOut' });
+    this.tweens.killTweensOf(lyla);
+    this.tweens.add({ targets: lyla, y: lyla.y - 22, duration: 300, yoyo: true, repeat: -1, ease: 'Quad.easeOut' });
   }
 
   debugSolve(): void {
