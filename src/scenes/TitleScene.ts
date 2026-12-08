@@ -93,12 +93,16 @@ export class TitleScene extends Phaser.Scene {
       startAdventure(this);
     }, { fill: RASPBERRY, fontSize: 28 });
     nav.add(playBtn, true);
-    nav.add(makeStoryButton(this, COL - 96, 404 + by, 182, 60, '🗺  Story Map', () => {
+    nav.add(makeStoryButton(this, COL - 126, 404 + by, 120, 60, '🗺  Map', () => {
       if (!ready) { this.needWords(); return; }
       this.scene.start('Map');
-    }, { fill: TEAL, fontSize: 21, ariaLabel: 'Story Map' }));
+    }, { fill: TEAL, fontSize: 20, ariaLabel: 'Story Map' }));
+    nav.add(makeStoryButton(this, COL, 404 + by, 120, 60, 'Stickers', () => {
+      if (!ready) { this.needWords(); return; }
+      this.scene.start('StickerBook');
+    }, { fill: RASPBERRY, fontSize: 20, ariaLabel: 'Sticker Book' }));
     // Grown-ups always opens, with or without a word list.
-    nav.add(makeStoryButton(this, COL + 96, 404 + by, 182, 60, 'Grown-ups', () => window.dispatchEvent(new Event(PARENT_EVENT)), { fill: PLUM_SOFT, fontSize: 21 }));
+    nav.add(makeStoryButton(this, COL + 126, 404 + by, 120, 60, 'Grown-ups', () => window.dispatchEvent(new Event(PARENT_EVENT)), { fill: PLUM_SOFT, fontSize: 20 }));
 
     const status = ready
       ? `${levels.length} levels · this week's spelling words · no timers`
