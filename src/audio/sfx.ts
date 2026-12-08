@@ -48,6 +48,21 @@ function tone(freq: number, start: number, duration: number, type: OscillatorTyp
   osc.stop(t0 + duration + 0.05);
 }
 
+/** Pickup chime whose pitch climbs a pentatonic step per consecutive flower (capped, soft). */
+export function playFlowerStreak(step: number): void {
+  if (!loadPrefs().sound) return;
+  const scale = [988, 1109, 1319, 1480, 1760, 1976];
+  const f = scale[Math.min(step, scale.length - 1)];
+  tone(f, 0, 0.09, 'sine', 0.11);
+  tone(f * 1.5, 0.06, 0.14, 'sine', 0.09);
+}
+
+/** A short, warm rising flourish for a correct spelling (quiet, no harsh edges). */
+export function playCheer(): void {
+  if (!loadPrefs().sound) return;
+  [523, 659, 784, 1047, 1319, 1568].forEach((f, i) => tone(f, 0.45 + i * 0.07, 0.24, 'sine', 0.07));
+}
+
 export type Sfx = 'jump' | 'flower' | 'bump' | 'shrink' | 'grow' | 'tile' | 'correct' | 'gentle' |
   'portal' | 'whoosh' | 'arrow' | 'pop' | 'checkpoint' | 'bead' | 'jingle' | 'tap' | 'rec-start' | 'rec-stop';
 

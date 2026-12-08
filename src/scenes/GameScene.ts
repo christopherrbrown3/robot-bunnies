@@ -29,7 +29,8 @@ import {
 } from '../spelling/campaign';
 import { punctuationInLists } from '../spelling/store';
 import { presentSpelling } from '../ui/SpellingPanel';
-import { play, type Sfx } from '../audio/sfx';
+import { play, playCheer, playFlowerStreak, type Sfx } from '../audio/sfx';
+import { flowerShower, FlowerStreak, plusOne, sparkleRing } from '../game/juice';
 import { loadPrefs, prefersReducedMotion, savePrefs } from '../audio/prefs';
 import { speak, stopSpeech } from '../audio/speech';
 import { NARRATION, levelCompleteLine } from '../audio/narrationLines';
@@ -113,6 +114,7 @@ export class GameScene extends Phaser.Scene {
   private spring?: Phaser.GameObjects.Container;
   private springUsed = false;
   private flowerCount = 0;
+  private streak = new FlowerStreak();
   private collected = new Set<string>();
   private flags = new Set<string>();
   private small = false;
@@ -782,6 +784,7 @@ export class GameScene extends Phaser.Scene {
     this.jumpRequestedAt = -9999;
     this.lastGroundedAt = -9999;
     play('jump');
+    this.dust?.emitParticleAt(this.lyla.x - 8, this.lyla.y - 4, 2);
     if (helper) {
       burst(this, this.lyla.x, this.lyla.y - 40, 6, 'sparkle-gold');
       this.floatText(this.lyla.x, this.lyla.y - 150, 'Boing! A helper hop!', '#7445c5');
@@ -964,7 +967,8 @@ export class GameScene extends Phaser.Scene {
       if (Phaser.Geom.Intersects.RectangleToRectangle(box, new Phaser.Geom.Rectangle(f.data.x - 16, f.img.y - 22, 32, 40))) {
         this.collected.add(f.data.id);
         this.addFlowers(1);
-        play('flower');
+        playFlowerStreak(this.streak.next(this.time.now));
+        plusOne(this, f.data.x, f.img.y);
         const img = f.img;
         this.tweens.killTweensOf(img);
         if (prefersReducedMotion()) img.destroy();
@@ -1022,6 +1026,7 @@ export class GameScene extends Phaser.Scene {
       cp.img.setTexture('checkpoint-on');
       play('checkpoint');
       burst(this, cp.x + 16, GROUND_Y - 100, 6, 'sparkle-gold');
+      sparkleRing(this, cp.x + 16, GROUND_Y - 100);
       this.saveProgress(cp.x + 10);
       this.floatText(cp.x, GROUND_Y - 170, 'Saved! 🌸', '#c0307a');
     }
@@ -1390,6 +1395,8 @@ export class GameScene extends Phaser.Scene {
         return;
     }
     play('correct');
+    playCheer();
+    flowerShower(this, this.lyla.x, this.lyla.y - 90);
     this.time.delayedCall(delay, () => { if (this.state === 'cheer') this.resumeWorld(); });
   }
 
