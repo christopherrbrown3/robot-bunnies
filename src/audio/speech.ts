@@ -51,7 +51,15 @@ export function unlockSpeech(): void {
   } catch { /* ignore */ }
 }
 
+/**
+ * Bumped by every speak() and stopSpeech(). A speak() that finds the number changed was
+ * interrupted by a newer line, so it must stay silent instead of falling back to the
+ * browser voice (that fallback is what made the old voice talk over or after the new one).
+ */
+let speechRun = 0;
+
 export function stopSpeech(): void {
+  speechRun++;
   stopNarration();
   if (speechAvailable()) {
     try { window.speechSynthesis.cancel(); } catch { /* ignore */ }
@@ -64,9 +72,15 @@ export function stopSpeech(): void {
  */
 export async function speak(text: string, rate = 0.85): Promise<boolean> {
   stopSpeech();
-  if (await playNarration(text)) return true;
+  const run = speechRun;
+  // Interrupted by a newer line or by stopSpeech(): its clip was paused, which is not a failure.
+  const superseded = (): boolean => run !== speechRun;
+  const played = await playNarration(text);
+  if (played || superseded()) return true;
   const made = await getGeneratedClip(text);
+  if (superseded()) return true;
   if (made && await playNarrationBlob(made)) return true;
+  if (superseded()) return true;
   if (!made) noteMissingClip(text);
   return speakWithBrowser(text, rate);
 }
