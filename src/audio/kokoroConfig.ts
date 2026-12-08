@@ -11,8 +11,13 @@ export type WorkerIn =
   | { type: 'load'; base: string }
   | { type: 'generate'; id: number; text: string };
 
+/** Where in starting the voice something went wrong. */
+export type FailStage = 'support' | 'download' | 'storage' | 'start' | 'test' | 'make' | 'crash' | 'stalled';
+
 export type WorkerOut =
   | { type: 'progress'; loaded: number; total: number }
+  /** The download finished; the model is now being unpacked into memory. */
+  | { type: 'phase'; phase: 'starting' | 'testing' }
   | { type: 'ready' }
-  | { type: 'failed'; message: string }
+  | { type: 'failed'; stage: FailStage; detail: string }
   | { type: 'audio'; id: number; wav: ArrayBuffer | null };
