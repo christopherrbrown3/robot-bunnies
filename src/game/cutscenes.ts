@@ -11,7 +11,8 @@ export type PanelArt =
   | 'lyla-hello' | 'king-phone' | 'castle-cage' | 'police-key'
   | 'rainbow-jump' | 'zoo-warning' | 'workshop' | 'bow-hint'
   | 'monster-appears' | 'monster-friendly' | 'robots-free' | 'flowers-home'
-  | 'christmas-village' | 'christmas-elves';
+  | 'christmas-village' | 'christmas-elves'
+  | 'bow-ready' | 'zoo-shrink';
 
 export interface Panel { art: PanelArt; caption: string }
 export interface Cutscene { id: string; title: string; panels: Panel[] }
@@ -37,7 +38,7 @@ export const CUTSCENES: Record<string, Cutscene> = {
     id: 'zoo', title: 'Zoo Surprise',
     panels: [
       { art: 'zoo-warning', caption: 'Lyla reaches the zoo. Watch out! Zoo animals jump down to grab bunnies carrying flowers.' },
-      { art: 'lyla-hello', caption: 'When you see the warning, tap Lyla to shrink as small as an ant!' }
+      { art: 'zoo-shrink', caption: 'When you see the warning, tap Lyla to shrink as small as an ant!' }
     ]
   },
   christmas: {
@@ -65,7 +66,7 @@ export const CUTSCENES: Record<string, Cutscene> = {
     id: 'monster', title: 'The Giant Monster',
     panels: [
       { art: 'monster-appears', caption: 'A GIANT monster guards the last magic flowers!' },
-      { art: 'bow-hint', caption: 'Lyla gets her bow and arrows ready. Tap the glowing stars to aim!' }
+      { art: 'bow-ready', caption: 'Lyla gets her bow and arrows ready. Tap the glowing stars to aim!' }
     ]
   },
   ending: {

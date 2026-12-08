@@ -28,6 +28,11 @@ export { narrationKey } from './src/audio/narrationKey';`,
     assert.ok(file, `no narration clip for: ${line}`);
     assert.ok(existsSync(join(DIR, file)) && statSync(join(DIR, file)).size > 1000, `missing or empty clip ${file}`);
   }
+  const words = readFileSync('scripts/word-list.txt', 'utf8').split('\n').map(w => w.trim().toLowerCase()).filter(w => w && !w.startsWith('#'));
+  for (const w of words) {
+    const file = manifest[narrationKey(`${w}.`)];
+    assert.ok(file && existsSync(join(DIR, file)), `no word clip for: ${w}`);
+  }
   assert.equal(new Set(Object.values(manifest)).size, Object.keys(manifest).length, 'manifest has duplicate files');
 
   // speak('literal') calls bypass the lists above, so require them to be listed too.
@@ -38,7 +43,7 @@ export { narrationKey } from './src/audio/narrationKey';`,
       assert.ok(known.has(narrationKey(m[2])), `${f}: speak("${m[2]}") is not in NARRATION; add it to src/audio/narrationLines.ts`);
     }
   }
-  console.log(`Passed: ${lines.length} spoken lines each have a narration clip.`);
+  console.log(`Passed: ${lines.length} spoken lines and ${words.length} spelling words each have a narration clip.`);
 } finally {
   rmSync(tmp, { recursive: true, force: true });
 }

@@ -41,7 +41,8 @@ export function stopNarration(): void {
 
 /** Resolves true when a clip existed and played to the end, false so the caller can fall back. */
 export async function playNarration(text: string): Promise<boolean> {
-  const file = (await loadManifest())[narrationKey(text)];
+  const clips = await loadManifest();
+  const file = clips[narrationKey(text)] ?? clips[narrationKey(text.toLowerCase())];
   return file ? playSrc(BASE + file) : false;
 }
 
