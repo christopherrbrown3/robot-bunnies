@@ -116,7 +116,8 @@
         "title": "Build a cloud bridge!",
         "story": "Spell the secret word and the clouds will puff into a path.",
         "success": "Fluffy clouds make a bridge for Lyla!"
-      }
+      },
+      "format": "stones"
     }
   },
   {
@@ -172,7 +173,8 @@
         "title": "Fill Lyla's pack!",
         "story": "A glowing moon flower shines in the meadow. Spell its word to collect it!",
         "success": "The moon flower glows in Lyla's fanny pack!"
-      }
+      },
+      "format": "seek"
     }
   },
   {
@@ -238,7 +240,8 @@
         "story": "A zoo gate blocks the path. Spell the word to open it!",
         "success": "The zoo gate opens. Watch for jumping animals!"
       },
-      "cutscene": "zoo"
+      "cutscene": "zoo",
+      "format": "runner"
     }
   },
   {
@@ -307,7 +310,8 @@
         "title": "Reveal a crossing stone!",
         "story": "Spell the word and a stepping stone will pop up out of the river!",
         "success": "Splash! A stepping stone pops up!"
-      }
+      },
+      "format": "stones"
     }
   },
   {
@@ -335,7 +339,8 @@
         "title": "Sort the magic flowers!",
         "story": "The greenhouse flowers are all mixed up. Spell the word to sort them!",
         "success": "The magic flowers line up in neat rows!"
-      }
+      },
+      "format": "workshop"
     }
   },
   {
@@ -432,7 +437,8 @@
         "story": "A clue sign has a word lock. Spell the word to find the right path!",
         "success": "The orchard path opens up!"
       },
-      "layoutSeed": 13
+      "layoutSeed": 13,
+      "format": "seek"
     }
   },
   {
@@ -491,7 +497,8 @@
         "story": "The clock tower door has a secret word lock.",
         "success": "Tick-tock! The clock tower door opens!"
       },
-      "layoutSeed": 15
+      "layoutSeed": 15,
+      "format": "seek"
     }
   },
   {
@@ -526,7 +533,8 @@
         "success": "The message says: the king's phone controls the robot bunnies!"
       },
       "cutscene": "workshop",
-      "layoutSeed": 16
+      "layoutSeed": 16,
+      "format": "workshop"
     }
   },
   {
@@ -623,7 +631,8 @@
         "story": "Lyla is back at the hot pink castle. Spell the word to open the gate!",
         "success": "The castle gate creaks open!"
       },
-      "layoutSeed": 19
+      "layoutSeed": 19,
+      "format": "runner"
     }
   },
   {

@@ -3,6 +3,8 @@ import type { ThemeKey } from '../game/themes';
 export type LevelProvenance = 'confirmed-setting' | 'confirmed-final' | 'proposed';
 export type DevelopmentStatus = 'planned' | 'in-progress' | 'playable';
 export type HazardType = 'tiger' | 'monkey' | 'hand';
+/** Non-platformer level formats; see src/game/levelFlow.ts. */
+export type LevelFormat = 'runner' | 'seek' | 'stones' | 'workshop';
 export type TriggerKind = 'cage' | 'flower' | 'gate' | 'bow' | 'phone' | 'heart' | 'gift';
 
 export interface LevelTrigger {
@@ -38,6 +40,8 @@ export interface LevelPlay {
    * (and any saved checkpoint or collected-flower IDs) stay the same.
    */
   layoutSeed?: number;
+  /** Plays this level as a different kind of game instead of the side-scroll. */
+  format?: LevelFormat;
 }
 
 export interface LevelOutline {
