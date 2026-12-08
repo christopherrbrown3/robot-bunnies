@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { setupCamera } from '../game/hidpi';
 import { textStyle } from '../game/ui';
 import { PARENT_EVENT, hasActiveList, levels, refreshOnDataChange, startAdventure } from '../game/flow';
+import { addDailyGift } from '../game/dailyGift';
 import { consumeJustUpdated, versionLabel } from '../updates';
 import { CAMPAIGN_LEVEL_COUNT, peekCampaign } from '../spelling/campaign';
 import { loadPrefs, prefersReducedMotion, savePrefs } from '../audio/prefs';
@@ -93,16 +94,22 @@ export class TitleScene extends Phaser.Scene {
       startAdventure(this);
     }, { fill: RASPBERRY, fontSize: 28 });
     nav.add(playBtn, true);
-    nav.add(makeStoryButton(this, COL - 126, 404 + by, 120, 60, '🗺  Map', () => {
+    // Four small buttons in one row, so the layout is the same at 16:9 and 4:3.
+    const row = 404 + by, bw = 94, step = 100;
+    nav.add(makeStoryButton(this, COL - step * 1.5, row, bw, 60, '🗺 Map', () => {
       if (!ready) { this.needWords(); return; }
       this.scene.start('Map');
-    }, { fill: TEAL, fontSize: 20, ariaLabel: 'Story Map' }));
-    nav.add(makeStoryButton(this, COL, 404 + by, 120, 60, 'Stickers', () => {
+    }, { fill: TEAL, fontSize: 17, ariaLabel: 'Story Map' }));
+    nav.add(makeStoryButton(this, COL - step * 0.5, row, bw, 60, 'Stickers', () => {
       if (!ready) { this.needWords(); return; }
       this.scene.start('StickerBook');
-    }, { fill: RASPBERRY, fontSize: 20, ariaLabel: 'Sticker Book' }));
+    }, { fill: RASPBERRY, fontSize: 17, ariaLabel: 'Sticker Book' }));
+    nav.add(makeStoryButton(this, COL + step * 0.5, row, bw, 60, 'Garden', () => {
+      if (!ready) { this.needWords(); return; }
+      this.scene.start('Garden');
+    }, { fill: 0x3f8f4a, fontSize: 17, ariaLabel: 'Word Garden' }));
     // Grown-ups always opens, with or without a word list.
-    nav.add(makeStoryButton(this, COL + 126, 404 + by, 120, 60, 'Grown-ups', () => window.dispatchEvent(new Event(PARENT_EVENT)), { fill: PLUM_SOFT, fontSize: 20 }));
+    nav.add(makeStoryButton(this, COL + step * 1.5, row, bw, 60, 'Grown-ups', () => window.dispatchEvent(new Event(PARENT_EVENT)), { fill: PLUM_SOFT, fontSize: 16 }));
 
     const status = ready
       ? `${levels.length} levels · this week's spelling words · no timers`
@@ -116,6 +123,7 @@ export class TitleScene extends Phaser.Scene {
     }, { fill: PLUM_SOFT, fontSize: 24, ariaLabel: 'Sound on or off' });
     nav.add(soundBtn);
     addStoryUpdateButton(this, nav, 728, 44 - BAND, 250);
+    addDailyGift(this, nav, 805, 120 - BAND);
     this.add.text(16, 12 - BAND, versionLabel(), textStyle(12, CREAM_CSS, true)).setAlpha(0.6);
 
     if (consumeJustUpdated()) this.showNote('Robot Bunnies is up to date! ✨', 2600);

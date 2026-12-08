@@ -9,10 +9,10 @@
  * - Made clips are kept in IndexedDB keyed by the lowercase text, so each word is
  *   made once and afterwards plays from this device, offline too.
  */
-import { KOKORO_MODEL, KOKORO_REVISION, type WorkerIn, type WorkerOut } from './kokoroConfig';
+import { KOKORO_DOWNLOAD_MB, KOKORO_MODEL, KOKORO_REVISION, type FailStage, type WorkerIn, type WorkerOut } from './kokoroConfig';
 import { loadPrefs, savePrefs } from './prefs';
 
-export type VoiceEngine = 'off' | 'idle' | 'downloading' | 'ready' | 'failed';
+export type VoiceEngine = 'off' | 'idle' | 'downloading' | 'starting' | 'ready' | 'failed';
 export interface VoiceState {
   engine: VoiceEngine;
   /** Download progress 0..100 while engine is 'downloading'. */
@@ -21,7 +21,13 @@ export interface VoiceState {
   pending: number;
   /** The model is already on this device, so 'downloading' is only loading it from storage. */
   fromCache?: boolean;
+  /** Plain-language explanation shown to a grown-up when engine is 'failed'. */
   message?: string;
+  /** Short technical code for bug reports, e.g. "start: RangeError: …". */
+  detail?: string;
+  stage?: FailStage;
+  /** The model finished downloading and is saved, so trying again does not download it again. */
+  downloadSaved?: boolean;
 }
 export const VOICE_STATE_EVENT = 'robot-bunnies:voice-state';
 
@@ -29,12 +35,28 @@ const DB_NAME = 'robot-bunnies-voice';
 const STORE = 'clips';
 const MODEL_URL = `https://huggingface.co/${KOKORO_MODEL}/resolve/${KOKORO_REVISION}/onnx/model_quantized.onnx`;
 
+/** Set while the voice maker is starting; still set on the next launch if the page was killed meanwhile. */
+const ATTEMPT_KEY = 'robot-bunnies.voice.attempt';
+/** Give up if nothing happens for this long (download, then starting the model on a slow iPad). */
+const STALL_DOWNLOAD_MS = 60_000;
+const STALL_START_MS = 150_000;
+
 const state: VoiceState = { engine: 'idle', percent: 0, pending: 0 };
 let worker: Worker | null = null;
 let nextId = 1;
 const waiting = new Map<number, (wav: ArrayBuffer | null) => void>();
 const queue = new Map<string, string>();
 let draining = false;
+let lastActivity = 0;
+let watchdog: number | undefined;
+let makeFailures = 0;
+
+const attemptFlag = (on: boolean): void => {
+  try { if (on) localStorage.setItem(ATTEMPT_KEY, String(Date.now())); else localStorage.removeItem(ATTEMPT_KEY); } catch { /* private mode */ }
+};
+const attemptWasInterrupted = (): boolean => {
+  try { return localStorage.getItem(ATTEMPT_KEY) !== null; } catch { return false; }
+};
 
 /** Same key for "Cat", "cat." and " cat ": one clip per word. */
 export function voiceKey(text: string): string {
@@ -120,47 +142,126 @@ export function onUnmeteredNetwork(): boolean {
   return !(c?.saveData || c?.type === 'cellular');
 }
 
+/** What a grown-up should read for each way starting the voice can fail. */
+export function explainFailure(stage: FailStage, online: boolean, downloadSaved: boolean): string {
+  const apple = isAppleTouchDevice();
+  const saved = downloadSaved ? ' The download is saved, so trying again will not download it again.' : '';
+  switch (stage) {
+    case 'support':
+      return apple
+        ? "This iPad's software is too old to make the storybook voice on the device (it needs iPadOS 16.4 or newer). The built-in voice keeps working."
+        : "This browser cannot make the storybook voice on the device. The built-in voice keeps working.";
+    case 'storage':
+      return `There is not enough free space on this device to keep the voice (about ${KOKORO_DOWNLOAD_MB} MB). Free some space in Settings → General → iPad Storage, then try again.`;
+    case 'download':
+      return online
+        ? 'The voice download was interrupted (the Wi-Fi may have dropped, or Safari paused the page). Keep this screen open on Wi-Fi and try again.'
+        : 'This device is offline. Connect to Wi-Fi to download the voice.';
+    case 'start':
+      return `The voice finished downloading but this device ran out of memory while starting it.${saved} Close other apps and Safari tabs, then try again. Older iPads may not be able to run it; the built-in voice keeps working.`;
+    case 'test':
+      return `The voice started but could not make a test word.${saved} Close other apps and tabs, then try again.`;
+    case 'make':
+      return 'The voice stopped making words (the device may be low on memory). Words made so far are kept. Close other apps and tabs, then try again.';
+    case 'crash':
+      return `The page restarted while the voice was starting, which usually means the device ran out of memory.${saved} Close other apps and Safari tabs, then try again. On an older iPad it may not fit; the built-in voice keeps working.`;
+    case 'stalled':
+      return `The voice stopped responding.${saved} Keep this screen open on Wi-Fi and try again.`;
+  }
+}
+
+/** Text a grown-up can copy and send when the voice will not start. */
+export function voiceDiagnostics(): string {
+  const nav = navigator as Navigator & { deviceMemory?: number };
+  return [
+    'Robot Bunnies voice report',
+    `stage: ${state.stage ?? '-'}`,
+    `detail: ${state.detail ?? '-'}`,
+    `download saved: ${state.downloadSaved ? 'yes' : 'no'}`,
+    `online: ${navigator.onLine}`,
+    `memory: ${nav.deviceMemory ?? 'unknown'} GB`,
+    `device: ${navigator.userAgent}`
+  ].join('\n');
+}
+
+function fail(stage: FailStage, detail: string): void {
+  stopWorker();
+  attemptFlag(false);
+  void modelDownloaded().then(downloadSaved => emit({
+    engine: 'failed', stage, detail: `${stage}: ${detail}`, downloadSaved,
+    message: explainFailure(stage, navigator.onLine, downloadSaved)
+  }));
+}
+
+function armWatchdog(): void {
+  window.clearInterval(watchdog);
+  lastActivity = Date.now();
+  watchdog = window.setInterval(() => {
+    const limit = state.engine === 'starting' ? STALL_START_MS : STALL_DOWNLOAD_MS;
+    if ((state.engine === 'downloading' || state.engine === 'starting') && Date.now() - lastActivity > limit) {
+      fail('stalled', `no progress for ${Math.round((Date.now() - lastActivity) / 1000)}s in ${state.engine}`);
+    }
+    if (state.engine !== 'downloading' && state.engine !== 'starting') window.clearInterval(watchdog);
+  }, 5000);
+}
+
+/** WebAssembly SIMD (iPadOS / Safari 16.4+): without it the model cannot run, so do not download it. */
+function wasmSimdSupported(): boolean {
+  try {
+    return typeof WebAssembly === 'object' && WebAssembly.validate(new Uint8Array(
+      [0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 10, 1, 8, 0, 65, 0, 253, 15, 253, 98, 11]));
+  } catch { return false; }
+}
+
 function startWorker(): void {
   if (worker || !generatedVoiceEnabled()) return;
+  if (!wasmSimdSupported()) {
+    emit({ engine: 'failed', stage: 'support', detail: 'support: WebAssembly SIMD is not available', message: explainFailure('support', navigator.onLine, false) });
+    return;
+  }
   if (typeof Worker === 'undefined' || typeof WebAssembly === 'undefined' || typeof caches === 'undefined') {
-    emit({ engine: 'failed', message: 'This browser cannot make voices on the device.' });
+    emit({ engine: 'failed', stage: 'support', detail: 'support: Worker, WebAssembly or Cache API missing', message: explainFailure('support', navigator.onLine, false) });
     return;
   }
   try {
     worker = new Worker(new URL('./kokoro.worker.ts', import.meta.url), { type: 'module', name: 'kokoro' });
-  } catch {
-    emit({ engine: 'failed', message: 'This browser cannot make voices on the device.' });
+  } catch (error) {
+    emit({ engine: 'failed', stage: 'support', detail: `support: ${String(error).slice(0, 200)}`, message: explainFailure('support', navigator.onLine, false) });
     return;
   }
-  emit({ engine: 'downloading', percent: 0, message: undefined, fromCache: false });
+  emit({ engine: 'downloading', percent: 0, message: undefined, detail: undefined, stage: undefined, downloadSaved: false, fromCache: false });
+  armWatchdog();
   void modelDownloaded().then(fromCache => { if (state.engine === 'downloading') emit({ fromCache }); });
   worker.onmessage = (event: MessageEvent<WorkerOut>) => {
     const msg = event.data;
+    lastActivity = Date.now();
     if (msg.type === 'progress') {
       if (state.engine === 'downloading' && msg.total > 0) {
         const percent = Math.min(99, Math.floor((msg.loaded / msg.total) * 100));
         if (percent !== state.percent) emit({ percent });
       }
+    } else if (msg.type === 'phase') {
+      attemptFlag(true);
+      emit({ engine: 'starting', percent: 99, fromCache: false });
     } else if (msg.type === 'ready') {
+      attemptFlag(false);
+      makeFailures = 0;
       emit({ engine: 'ready', percent: 100 });
     } else if (msg.type === 'failed') {
-      stopWorker();
-      emit({ engine: 'failed', message: navigator.onLine ? 'The voice download did not finish.' : 'This device is offline.' });
+      fail(msg.stage, msg.detail);
     } else if (msg.type === 'audio') {
       waiting.get(msg.id)?.(msg.wav);
       waiting.delete(msg.id);
     }
   };
-  worker.onerror = () => {
-    stopWorker();
-    emit({ engine: 'failed', message: 'The voice maker stopped (the device may be low on memory).' });
-  };
+  worker.onerror = event => fail(state.engine === 'ready' ? 'make' : 'start', event.message || 'worker crashed');
   worker.postMessage({ type: 'load', base: import.meta.env.BASE_URL } satisfies WorkerIn);
 }
 
 function stopWorker(): void {
   worker?.terminate();
   worker = null;
+  window.clearInterval(watchdog);
   for (const resolve of waiting.values()) resolve(null);
   waiting.clear();
   queue.clear();
@@ -181,7 +282,12 @@ async function drain(): Promise<void> {
   try {
     while (worker && queue.size) {
       const [key, text] = queue.entries().next().value as [string, string];
-      const wav = await hasClip(key) ? null : await generate(text);
+      const already = await hasClip(key);
+      const wav = already ? null : await generate(text);
+      if (!already && !wav) {
+        // A word that cannot be made is skipped; several in a row means the voice maker is in trouble.
+        if (++makeFailures >= 3) { fail('make', 'three words in a row could not be made'); break; }
+      } else if (wav) makeFailures = 0;
       if (wav && wav.byteLength > 1000) {
         try {
           await run('readwrite', s => s.put({ key, data: wav, type: 'audio/wav', createdAt: new Date().toISOString() } satisfies StoredClip));
@@ -229,7 +335,7 @@ export async function prepareWords(words: readonly string[], allowDownload: bool
   for (const w of words) if (!(await hasClip(voiceKey(w)))) missing.push(w);
   if (!missing.length) return 0;
   if (!worker && !allowDownload && !(await modelDownloaded())) return missing.length;
-  if (state.engine === 'failed') emit({ engine: 'idle', message: undefined });
+  if (state.engine === 'failed') emit({ engine: 'idle', message: undefined, detail: undefined, stage: undefined });
   for (const w of missing) enqueue(`${w}.`);
   return missing.length;
 }
@@ -256,4 +362,14 @@ export async function eraseGeneratedVoice(): Promise<void> {
       (typeof caches === 'undefined' ? Promise.resolve(false) : caches.delete(name)).catch(() => false))
   ]);
   emit({ engine: generatedVoiceEnabled() ? 'idle' : 'off', percent: 0 });
+}
+
+// If the page was killed after the download, while the model was being unpacked (iPad out of memory), say so
+// instead of silently trying the same thing again.
+if (generatedVoiceEnabled() && attemptWasInterrupted()) {
+  attemptFlag(false);
+  void modelDownloaded().then(downloadSaved => emit({
+    engine: 'failed', stage: 'crash', detail: 'crash: page was closed while the voice was starting', downloadSaved,
+    message: explainFailure('crash', navigator.onLine, downloadSaved)
+  }));
 }
