@@ -10,6 +10,7 @@ import { loadPrefs, prefersReducedMotion } from '../audio/prefs';
 import { CUTSCENES, STORYBOOK_ORDER } from '../game/cutscenes';
 import { actForLevel, storyActs, type StoryAct } from '../game/storyActs';
 import { readDiscoveryStamps } from '../game/discoveries';
+import { earnStickers } from '../game/stickers';
 import {
   BAND, CREAM, CREAM_CSS, FocusNav, GOLD, INK, INK_CSS, PAPER, PLUM_SOFT, PLUM_SOFT_CSS, RASPBERRY, RASPBERRY_CSS, TEAL,
   addStoryUpdateButton, makeStoryButton, paperTexture, serifStyle, type Focusable
@@ -126,6 +127,7 @@ export class MapScene extends Phaser.Scene {
     let campaign: SavedCampaign;
     try {
       campaign = getOrStartCampaign();
+      earnStickers(campaign.nextLevelIndex);
     } catch {
       this.scene.start('Title');
       window.dispatchEvent(new Event(PARENT_EVENT));
@@ -250,9 +252,10 @@ export class MapScene extends Phaser.Scene {
 
     nav.add(playBtn, true);
     nodes.forEach(item => nav.add(item));
-    nav.add(makeStoryButton(this, 86, fy, 124, 50, '🏠 Home', () => this.scene.start('Title'), { fill: PLUM_SOFT, fontSize: 19, ariaLabel: 'Home' }));
-    nav.add(makeStoryButton(this, 240, fy, 164, 50, '📖 Stories', () => this.openStorybook(), { fill: TEAL, fontSize: 19, ariaLabel: 'Stories' }));
-    nav.add(makeStoryButton(this, 418, fy, 172, 50, 'Grown-ups', () => window.dispatchEvent(new Event(PARENT_EVENT)), { fill: PLUM_SOFT, fontSize: 19 }));
+    nav.add(makeStoryButton(this, 86, fy, 112, 50, '🏠 Home', () => this.scene.start('Title'), { fill: PLUM_SOFT, fontSize: 18, ariaLabel: 'Home' }));
+    nav.add(makeStoryButton(this, 218, fy, 136, 50, '📖 Stories', () => this.openStorybook(), { fill: TEAL, fontSize: 18, ariaLabel: 'Stories' }));
+    nav.add(makeStoryButton(this, 358, fy, 124, 50, 'Stickers', () => this.scene.start('StickerBook'), { fill: RASPBERRY, fontSize: 18 }));
+    nav.add(makeStoryButton(this, 504, fy, 140, 50, 'Grown-ups', () => window.dispatchEvent(new Event(PARENT_EVENT)), { fill: PLUM_SOFT, fontSize: 18 }));
 
     this.showInfo(current, campaign);
     if (campaign.nextLevelIndex === 0 && !campaign.level && campaign.runNumber > 0) burst(this, pts[0][0], pts[0][1], 10, 'sparkle-gold');
