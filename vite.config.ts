@@ -45,11 +45,16 @@ export default defineConfig(({ command, isPreview }) => ({
         globPatterns: ['**/*.{js,css,html,svg,png,jpg,webp,woff2,json,m4a}'],
         // Stickers are only needed in the book and on the level-complete panel, so they are
         // cached the first time they are seen instead of adding 2.6 MB to the first install.
-        globIgnores: ['art/stickers/**'],
+        // Spelling-word clips (w-*.m4a) work the same way: cached the first time a word is heard.
+        globIgnores: ['art/stickers/**', 'audio/narration/w-*.m4a'],
         runtimeCaching: [{
           urlPattern: ({ url }) => url.pathname.includes('/art/stickers/'),
           handler: 'CacheFirst',
           options: { cacheName: 'stickers', expiration: { maxEntries: 40 } }
+        }, {
+          urlPattern: ({ url }) => /\/audio\/narration\/w-[^/]+\.m4a$/.test(url.pathname),
+          handler: 'CacheFirst',
+          options: { cacheName: 'word-clips', expiration: { maxEntries: 700 } }
         }],
         cleanupOutdatedCaches: true
       }
