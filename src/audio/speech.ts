@@ -1,5 +1,6 @@
-/** Narration clips, then browser text-to-speech, with graceful failure (FINAL_SPEC §4, step 2). */
-import { playNarration, stopNarration, unlockNarration } from './narration';
+/** Narration clips, then clips made on this device (opt-in), then browser text-to-speech, with graceful failure (FINAL_SPEC §4, step 2). */
+import { playNarration, playNarrationBlob, stopNarration, unlockNarration } from './narration';
+import { getGeneratedClip, noteMissingClip } from './generatedVoice';
 
 export function speechAvailable(): boolean {
   return typeof window !== 'undefined' && 'speechSynthesis' in window &&
@@ -64,6 +65,9 @@ export function stopSpeech(): void {
 export async function speak(text: string, rate = 0.85): Promise<boolean> {
   stopSpeech();
   if (await playNarration(text)) return true;
+  const made = await getGeneratedClip(text);
+  if (made && await playNarrationBlob(made)) return true;
+  if (!made) noteMissingClip(text);
   return speakWithBrowser(text, rate);
 }
 

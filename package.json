@@ -18,6 +18,7 @@
     "e2e:recording": "node scripts/e2e-recording.cjs"
   },
   "dependencies": {
+    "kokoro-js": "1.2.1",
     "phaser": "^3.90.0"
   },
   "devDependencies": {

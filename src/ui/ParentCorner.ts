@@ -11,6 +11,11 @@ import {
 } from '../audio/recordings';
 import { playRecordingFor } from '../audio/wordAudio';
 import { speak } from '../audio/speech';
+import {
+  VOICE_STATE_EVENT, countGeneratedClips, eraseGeneratedVoice, generatedVoiceEnabled,
+  isAppleTouchDevice, onUnmeteredNetwork, prepareWords, setGeneratedVoiceEnabled, voiceState
+} from '../audio/generatedVoice';
+import { KOKORO_DOWNLOAD_MB } from '../audio/kokoroConfig';
 import { play } from '../audio/sfx';
 import { UPDATE_READY_EVENT, checkForUpdate, installUpdate, isUpdateReady, versionLabel } from '../updates';
 
@@ -98,6 +103,18 @@ export function initializeParentCorner(): void {
             </div>
             <input type="file" accept="audio/*" id="recording-file" hidden />
           </details>
+          <div class="voice-tools">
+            <h2>Storybook voice for new words</h2>
+            <p class="small-note">Common words already use the friendly storybook voice. Other words use the iPad's built-in voice unless you turn this on. Then this device makes the storybook voice for each new word once, when you save a list, and keeps it for offline play. It needs a one-time download of about <strong>${KOKORO_DOWNLOAD_MB} MB</strong> (best on Wi-Fi) from Hugging Face, a model library. Your words are never sent anywhere.</p>
+            <p id="voice-ipad-note" class="small-note" hidden><strong>Experimental on iPad:</strong> making voices uses a lot of memory and can take several seconds per word. Prepare the words here before playing. If the game restarts while preparing, turn this off.</p>
+            <label class="check-row"><input type="checkbox" id="voice-enable" /> Make the storybook voice for new words on this device</label>
+            <progress id="voice-progress" max="100" value="0" hidden></progress>
+            <p id="voice-status" class="status-text" role="status"></p>
+            <div class="action-row" id="voice-actions" hidden>
+              <button type="button" class="outline-btn" id="voice-prepare">Prepare this list's words now</button>
+              <button type="button" class="outline-btn" id="voice-erase">Remove download and made voices</button>
+            </div>
+          </div>
           <div class="update-tools">
             <h2>Game version</h2>
             <p class="small-note">Installed on this iPad: <strong id="app-version"></strong>. New versions download by themselves and wait until you choose to update, so a game in progress is never interrupted. The title screen and map also show an Update button when one is ready.</p>
@@ -485,6 +502,74 @@ export function initializeParentCorner(): void {
     installUpdate();
   });
 
+  // Optional storybook voice made on this device (src/audio/generatedVoice.ts).
+  const voiceToggle = get<HTMLInputElement>('voice-enable');
+  const voiceBar = get<HTMLProgressElement>('voice-progress');
+  const voiceStatus = get<HTMLParagraphElement>('voice-status');
+  const voiceActions = get<HTMLDivElement>('voice-actions');
+  get<HTMLParagraphElement>('voice-ipad-note').hidden = !isAppleTouchDevice();
+  let voiceNote = '';
+  const renderVoice = (): void => {
+    const s = voiceState();
+    const on = generatedVoiceEnabled();
+    voiceToggle.checked = on;
+    voiceActions.hidden = !on;
+    voiceBar.hidden = s.engine !== 'downloading' || !!s.fromCache;
+    voiceBar.value = s.percent;
+    voiceStatus.classList.toggle('error-text', s.engine === 'failed');
+    if (!on) { voiceStatus.textContent = ''; return; }
+    if (s.engine === 'failed') {
+      voiceStatus.textContent = `${s.message ?? 'Something went wrong.'} The built-in voice is used instead. Tap "Prepare" to try again.`;
+      return;
+    }
+    if (s.engine === 'downloading') {
+      voiceStatus.textContent = s.fromCache ? 'Getting the storybook voice ready…'
+        : `Downloading the storybook voice… ${s.percent}% (one time only; the game keeps working meanwhile)`;
+      return;
+    }
+    if (s.pending) {
+      voiceStatus.textContent = `Making the storybook voice… ${s.pending} word${s.pending === 1 ? '' : 's'} to go.`;
+      return;
+    }
+    void countGeneratedClips().then(count => {
+      if (voiceState().engine === 'downloading' || voiceState().pending) return;
+      voiceStatus.textContent = voiceNote || `On ✓ ${count} word${count === 1 ? '' : 's'} made with the storybook voice on this device.`;
+    });
+  };
+  async function prepareVoices(words: readonly string[], allowDownload: boolean): Promise<void> {
+    if (!generatedVoiceEnabled()) return;
+    voiceNote = '';
+    const left = await prepareWords(words, allowDownload);
+    if (left && voiceState().engine !== 'downloading' && !voiceState().pending) {
+      voiceNote = `${left} word${left === 1 ? '' : 's'} still need the storybook voice. On Wi-Fi, tap "Prepare this list's words now".`;
+    }
+    renderVoice();
+  }
+  const listWords = (): string[] => {
+    const data = loadSpellingData();
+    return data.weeks.find(w => w.id === (selectedWeekId ?? data.activeWeekId))?.words ?? [];
+  };
+  window.addEventListener(VOICE_STATE_EVENT, renderVoice);
+  voiceToggle.addEventListener('change', () => {
+    if (voiceToggle.checked && isAppleTouchDevice() && !window.confirm(
+      `Experimental on iPad: this downloads about ${KOKORO_DOWNLOAD_MB} MB once and uses a lot of memory while it makes each word. Turn it on?`)) {
+      voiceToggle.checked = false;
+      return;
+    }
+    setGeneratedVoiceEnabled(voiceToggle.checked);
+    if (voiceToggle.checked) void prepareVoices(listWords(), true);
+    renderVoice();
+  });
+  get<HTMLButtonElement>('voice-prepare').addEventListener('click', () => void prepareVoices(listWords(), true));
+  get<HTMLButtonElement>('voice-erase').addEventListener('click', async () => {
+    if (!window.confirm('Remove the downloaded storybook voice and every word made with it? The built-in voice will be used for those words.')) return;
+    await eraseGeneratedVoice();
+    setGeneratedVoiceEnabled(false);
+    voiceNote = '';
+    renderVoice();
+  });
+  renderVoice();
+
   window.addEventListener(eventParent, open);
   get<HTMLButtonElement>('parent-close').addEventListener('click', close);
   get<HTMLButtonElement>('adult-unlock').addEventListener('click', unlock);
@@ -508,6 +593,7 @@ export function initializeParentCorner(): void {
       const midRun = !!before && (before.nextLevelIndex > 0 || !!before.level) && before.nextLevelIndex < CAMPAIGN_LEVEL_COUNT;
       const week = saveWeek(weekName.value, parseWords(wordsInput.value), selectedWeekId);
       refresh(week.id);
+      void prepareVoices(week.words, onUnmeteredNetwork());
       setMessage(midRun
         ? `Saved! Because the word list changed, the next play starts a fresh ${CAMPAIGN_LEVEL_COUNT}-level adventure with this list. Practice history for each word is kept.`
         : `Saved on this iPad! Every word on this list will appear across the ${CAMPAIGN_LEVEL_COUNT} levels.`);

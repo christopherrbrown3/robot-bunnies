@@ -1,11 +1,11 @@
 /**
  * Hear-the-word priority (FINAL_SPEC §4):
  *   1. the parent's local recording of this exact word,
- *   2. on-device text-to-speech,
+ *   2. speak(): a storybook-voice clip, then on-device text-to-speech,
  *   3. nothing playable → caller offers Peek → Hide → Spell from memory.
  */
 import { getRecording } from './recordings';
-import { speak, speechAvailable, stopSpeech } from './speech';
+import { speak, stopSpeech } from './speech';
 
 export type HeardVia = 'recording' | 'tts' | 'none';
 
@@ -65,7 +65,8 @@ export async function hearWord(word: string): Promise<HeardVia> {
   stopWordAudio();
   const recording = await getRecording(word);
   if (recording && await playBlob(recording.blob)) return 'recording';
-  if (speechAvailable() && await speak(`${word}.`, 0.8)) return 'tts';
+  // speak() also covers clips without browser speech (pre-generated or made on this device).
+  if (await speak(`${word}.`, 0.8)) return 'tts';
   return 'none';
 }
 

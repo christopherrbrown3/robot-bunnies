@@ -1,5 +1,7 @@
 import { defineConfig } from 'vite';
+import type { Plugin } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
+import { createReadStream, readFileSync } from 'node:fs';
 
 declare const process: { env: Record<string, string | undefined> };
 
@@ -11,6 +13,32 @@ const pagesBase = process.env.BASE_PATH && /^\/([\w.-]+\/)*$/.test(process.env.B
 // Which version is installed: package version, the commit GitHub Actions built, and the build date.
 const commit = /^[0-9a-f]{7,40}$/i.test(process.env.GITHUB_SHA ?? '') ? (process.env.GITHUB_SHA as string).slice(0, 7) : 'local';
 
+// The opt-in on-device voice (src/audio/generatedVoice.ts) loads its voice file from this site
+// instead of huggingface.co. It is copied from node_modules, so it always matches kokoro-js,
+// and is kept out of the precache (cached on first use instead). The onnxruntime .wasm is
+// emitted by Vite itself (see src/audio/kokoro.worker.ts).
+const kokoroFiles: Record<string, string> = {
+  'kokoro/af_bella.bin': 'node_modules/kokoro-js/voices/af_bella.bin'
+};
+function kokoroAssets(): Plugin {
+  return {
+    name: 'kokoro-assets',
+    generateBundle() {
+      for (const [fileName, from] of Object.entries(kokoroFiles)) {
+        this.emitFile({ type: 'asset', fileName, source: readFileSync(from) });
+      }
+    },
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        const path = Object.keys(kokoroFiles).find(p => req.url?.split('?')[0].endsWith(`/${p}`));
+        if (!path) return next();
+        res.setHeader('Content-Type', 'application/octet-stream');
+        createReadStream(kokoroFiles[path]).pipe(res);
+      });
+    }
+  };
+}
+
 export default defineConfig(({ command, isPreview }) => ({
   // Dev server at '/'; production build and `vite preview` use the Pages path.
   base: command === 'serve' && !isPreview ? '/' : (pagesBase ?? '/robot-bunnies/'),
@@ -20,6 +48,7 @@ export default defineConfig(({ command, isPreview }) => ({
     __APP_BUILT__: JSON.stringify(new Date().toISOString())
   },
   plugins: [
+    kokoroAssets(),
     VitePWA({
       // 'prompt': a new version downloads in the background and waits until someone taps
       // Update (src/updates.ts), instead of reloading the page in the middle of a level.
@@ -45,16 +74,26 @@ export default defineConfig(({ command, isPreview }) => ({
         globPatterns: ['**/*.{js,css,html,svg,png,jpg,webp,woff2,json,m4a}'],
         // Stickers are only needed in the book and on the level-complete panel, so they are
         // cached the first time they are seen instead of adding 2.6 MB to the first install.
-        globIgnores: ['art/stickers/**'],
+        // The opt-in voice maker (worker script, wasm, voice) is only fetched after a grown-up
+        // turns it on, so it is cached on first use rather than precached for everyone.
+        globIgnores: ['art/stickers/**', 'kokoro/**', 'assets/kokoro/**'],
         runtimeCaching: [{
           urlPattern: ({ url }) => url.pathname.includes('/art/stickers/'),
           handler: 'CacheFirst',
           options: { cacheName: 'stickers', expiration: { maxEntries: 40 } }
+        }, {
+          urlPattern: ({ url, sameOrigin }) => sameOrigin && /\/(assets\/)?kokoro\//.test(url.pathname),
+          handler: 'CacheFirst',
+          options: { cacheName: 'kokoro-runtime', expiration: { maxEntries: 12 } }
         }],
         cleanupOutdatedCaches: true
       }
     })
   ],
   build: { target: 'es2020', sourcemap: false },
+  worker: {
+    format: 'es',
+    rollupOptions: { output: { entryFileNames: 'assets/kokoro/[name]-[hash].js', chunkFileNames: 'assets/kokoro/[name]-[hash].js', assetFileNames: 'assets/kokoro/[name]-[hash][extname]' } }
+  },
   server: { port: 5173 }
 }));
