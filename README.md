@@ -6,7 +6,11 @@ An iPad spelling-test adventure designed around **Zoey's actual weekly spelling 
 
 ## Current status
 
-**The 23-level game is built and playable in the browser.** It still needs testing on Zoey's actual iPad, a live GitHub Pages deployment check, and Zoey's review of the story details we invented (see [DECISIONS.md](docs/DECISIONS.md)).
+The 23-level game is playable in the browser. See [DECISIONS.md](docs/DECISIONS.md) for the original story ideas and additions made during development.
+
+- **Find discoveries along the trail.** Stop at an Explore sign to match a picture, copy a pattern, or find hidden friends. A completed discovery adds three flowers and a stamp to the chapter trail. You can run past a sign or skip the activity.
+- **Look for spring pads.** Step onto a pad to bounce through a flower arc. The trail continues if you jump past a pad.
+- **Follow the chapter trail.** The illustrated cover introduces Lyla's world, and the map shows where you're headed and which stops you've stamped.
 
 - **23 side-scrolling levels:** each has its own look, from the hot pink castle cage (Level 1) and inside the rainbow (Level 2), through a snowy Christmas village (Level 12), to the giant monster (Level 23). Lyla runs by herself. Tap anywhere to do her one high jump. When danger is coming, tap Lyla to shrink to ant size; she grows back when it's safe. Small obstacles bounce her back a little, and after a couple of bumps she gets a free helper hop. There are no pits, lives, timers or game over.
 - **Zoey's ideas in the game:** the Bunny Police give Lyla the key and reveal that the king is evil. The tiger jumps out of a bush. If it catches Lyla, Ridensee rescues her automatically and puts her back where she was caught, and that tiger is gone. Zoo animals jump down from trees. Beads must be tapped to pick them up. A big hand presses down. There are rainbow paint doors, flowers with money inside, the purple-and-blue portal, the bow and arrows (found in Level 19), and the giant monster with star targets.
@@ -18,7 +22,7 @@ An iPad spelling-test adventure designed around **Zoey's actual weekly spelling 
 - **Scheduling:** every word on the active weekly list (1–20 words) appears at least once across the 23 levels. Spare levels go to weak current-week words first. Earlier weeks' words come back only while every current word is secure, and this is re-checked before each spare level.
 - **Saving:** progress saves at checkpoints, right after each spelling answer, and on Pause → Save & leave. Leaving and coming back resumes at the same level and checkpoint. After all 23 levels, a gentle summary appears and a new playthrough can start.
 - **Parent Corner:** a grown-up check (a math question, not security), then 1–20 words per week with earlier weeks kept. Each word shows a status (Not tried / Needs practice / Secure / Secure · 2+ days) and its counts. There is a summary line (covered in this run, needs practice, secure, secure across multiple days) and per-word **Record / Play / Delete** for parent voice clips. While recording, a red banner names the word, the word's row is highlighted, and the button turns into a pulsing **■ Stop** with a countdown (up to 5 s) and a live microphone level meter. Short tones mark the start and end. Word-list backup and recordings backup are separate files, and both can be erased. Extra practice is available: tricky words, or a full mock spelling test.
-- **Privacy:** word lists, progress and voice recordings stay in this browser on the iPad (localStorage and IndexedDB). No backend, sign-in, tracking, ads or purchases. All art and sounds are drawn or synthesized in code; there are no outside images, fonts or music. On retina iPads the game renders at full 2× sharpness, with painted parallax backgrounds, shaded characters and gentle ambient effects that turn off when the iPad's Reduce Motion setting is on.
+- **Privacy:** word lists, progress, stamps and voice recordings stay in this browser on the iPad (localStorage and IndexedDB). No backend, sign-in, tracking, ads or purchases. The illustrated cover and scenery are included in the offline game cache. Characters and props are drawn in code, and sound effects are synthesized locally.
 
 ### Documentation
 

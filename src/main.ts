@@ -29,6 +29,18 @@ const unlock = (): void => {
 };
 for (const type of ['touchend', 'click', 'keydown']) document.addEventListener(type, unlock, true);
 
+function followGameContainer(game: Phaser.Game): void {
+  const container = document.getElementById('app');
+  if (!container || typeof ResizeObserver === 'undefined') return;
+  // The viewport and safe-area padding can settle after Phaser's orientation event.
+  const observer = new ResizeObserver(() => {
+    game.scale.getParentBounds();
+    game.scale.refresh();
+  });
+  observer.observe(container);
+  game.events.once(Phaser.Core.Events.DESTROY, () => observer.disconnect());
+}
+
 const game = new Phaser.Game({
   type: Phaser.AUTO,
   parent: 'app',
@@ -47,6 +59,7 @@ const game = new Phaser.Game({
   audio: { noAudio: true },
   disableContextMenu: true,
   physics: { default: 'arcade', arcade: { gravity: { x: 0, y: 1500 }, debug: false } },
+  callbacks: { postBoot: followGameContainer },
   scene: [BootScene, TitleScene, MapScene, CutsceneScene, GameScene, FinaleScene]
 });
 
