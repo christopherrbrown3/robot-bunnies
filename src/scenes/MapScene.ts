@@ -10,6 +10,7 @@ import { loadPrefs, prefersReducedMotion } from '../audio/prefs';
 import { CUTSCENES, STORYBOOK_ORDER } from '../game/cutscenes';
 import { actForLevel, storyActs, type StoryAct } from '../game/storyActs';
 import { readDiscoveryStamps } from '../game/discoveries';
+import { earnStickers } from '../game/stickers';
 import {
   BAND, CREAM, CREAM_CSS, FocusNav, GOLD, INK, INK_CSS, PAPER, PLUM_SOFT, PLUM_SOFT_CSS, RASPBERRY, RASPBERRY_CSS, TEAL,
   addStoryUpdateButton, makeStoryButton, paperTexture, serifStyle, type Focusable
@@ -126,6 +127,7 @@ export class MapScene extends Phaser.Scene {
     let campaign: SavedCampaign;
     try {
       campaign = getOrStartCampaign();
+      earnStickers(campaign.nextLevelIndex);
     } catch {
       this.scene.start('Title');
       window.dispatchEvent(new Event(PARENT_EVENT));

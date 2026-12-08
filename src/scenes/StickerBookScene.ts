@@ -5,6 +5,7 @@ import { circle, makeTexture, star } from '../game/art';
 import { levels } from '../game/flow';
 import { CAMPAIGN_LEVEL_COUNT, getOrStartCampaign } from '../spelling/campaign';
 import { prefersReducedMotion } from '../audio/prefs';
+import { earnStickers, readStickers } from '../game/stickers';
 import {
   BAND, CREAM, CREAM_CSS, FocusNav, GOLD, INK, INK_CSS, PLUM_SOFT, PLUM_SOFT_CSS, RASPBERRY_CSS,
   makeStoryButton, paperTexture, serifStyle, type Focusable
@@ -57,15 +58,15 @@ export class StickerBookScene extends Phaser.Scene {
     setupCamera(this);
     const nav = new FocusNav(this);
     const calm = prefersReducedMotion();
-    let doneCount = 0;
     try {
-      doneCount = getOrStartCampaign().nextLevelIndex;
+      earnStickers(getOrStartCampaign().nextLevelIndex);
     } catch {
       this.scene.start('Map');
       return;
     }
     const count = Math.min(CAMPAIGN_LEVEL_COUNT, levels.length);
-    const earned = Math.min(doneCount, count);
+    const have = new Set(readStickers());
+    const earned = levels.slice(0, count).filter(l => have.has(l.id)).length;
 
     this.add.image(480, 270, paperTexture(this));
 
@@ -95,7 +96,7 @@ export class StickerBookScene extends Phaser.Scene {
       const inRow = Math.min(COLS, count - Math.floor(i / COLS) * COLS);
       const x = 480 + ((i % COLS) - (inRow - 1) / 2) * CELL_W;
       const y = top + Math.floor(i / COLS) * (CELL_H + BAND * 0.06);
-      const got = i < earned;
+      const got = have.has(id);
       const image = this.add.image(0, 0, got ? placeholder : empty);
       const num = this.add.text(0, got ? 14 : 0, String(id), serifStyle(got ? 22 : 26, got ? RASPBERRY_CSS : INK_CSS)).setOrigin(0.5).setAlpha(got ? 1 : 0.4);
       const slot = this.add.container(x, y, [image, num]).setSize(SLOT_R * 2 + 12, SLOT_R * 2 + 12);

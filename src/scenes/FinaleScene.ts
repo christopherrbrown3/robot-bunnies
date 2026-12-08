@@ -6,6 +6,7 @@ import { addGround, ensureThemeArt } from '../game/themes';
 import { prefersReducedMotion } from '../audio/prefs';
 import { PARENT_EVENT, startAdventure } from '../game/flow';
 import { CAMPAIGN_LEVEL_COUNT, coveredCurrentWords, peekCampaign } from '../spelling/campaign';
+import { earnStickers } from '../game/stickers';
 import { getActiveWeek, loadSpellingData } from '../spelling/store';
 import { isSecure } from '../spelling/mastery';
 import { play } from '../audio/sfx';
@@ -19,6 +20,7 @@ export class FinaleScene extends Phaser.Scene {
     setupCamera(this);
     this.cameras.main.setBackgroundColor('#ffe6f6');
     const campaign = peekCampaign();
+    earnStickers(CAMPAIGN_LEVEL_COUNT);
     const week = getActiveWeek(loadSpellingData());
     const art = ensureThemeArt(this, 'rainbow');
     this.add.image(480, 540, art.far).setOrigin(0.5, 1); // taller on taller screens (extra sky on top)
