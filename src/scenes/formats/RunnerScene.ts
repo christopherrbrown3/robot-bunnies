@@ -163,9 +163,9 @@ export class RunnerScene extends FormatScene {
     const back = makeButton(this, 905, 48, 80, 56, '🗺', () => this.leave(), { color: 0x8f53b5, fontSize: 26 });
     root.add([pill, icon, this.hud, bar, flag, this.progressDot, back]);
     pinToScreen(root);
-    // Big on-screen lane buttons on the right, for fingers and keyboards alike.
-    const up = makeButton(this, 880, 250, 92, 92, '▲', () => this.moveLane(-1), { color: 0x7445c5, fontSize: 36 });
-    const down = makeButton(this, 880, 380, 92, 92, '▼', () => this.moveLane(1), { color: 0x7445c5, fontSize: 36 });
+    // Big lane buttons stacked in the top-right corner, in the sky above every lane, for fingers and keyboards alike.
+    const up = makeButton(this, 905, 134, 80, 80, '▲', () => this.moveLane(-1), { color: 0x7445c5, fontSize: 34 });
+    const down = makeButton(this, 905, 224, 80, 80, '▼', () => this.moveLane(1), { color: 0x7445c5, fontSize: 34 });
     up.setDepth(810); down.setDepth(810);
     pinToScreen(up); pinToScreen(down);
   }
