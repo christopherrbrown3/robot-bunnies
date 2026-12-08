@@ -136,6 +136,10 @@ export class CutsceneScene extends Phaser.Scene {
     // Panels added with painted art only reuse an existing procedural scene as their fallback.
     if (art === 'bow-ready') art = 'bow-hint';
     else if (art === 'zoo-shrink') art = 'lyla-hello';
+    else if (art === 'gus-hello') art = 'lyla-hello';
+    else if (art === 'moon-whisper') art = 'bow-hint';
+    else if (art === 'vault-glow') art = 'workshop';
+    else if (art === 'pink-note' || art === 'cable-trail' || art === 'king-secret') art = 'king-phone';
     switch (art) {
       case 'lyla-hello': {
         this.backdrop('meadow');

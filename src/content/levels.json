@@ -117,7 +117,8 @@
         "story": "Spell the secret word and the clouds will puff into a path.",
         "success": "Fluffy clouds make a bridge for Lyla!"
       },
-      "format": "stones"
+      "format": "stones",
+      "cutscene": "clouds"
     }
   },
   {
@@ -174,7 +175,8 @@
         "story": "A glowing moon flower shines in the meadow. Spell its word to collect it!",
         "success": "The moon flower glows in Lyla's fanny pack!"
       },
-      "format": "seek"
+      "format": "seek",
+      "cutscene": "moonlight"
     }
   },
   {
@@ -311,7 +313,8 @@
         "story": "Spell the word and a stepping stone will pop up out of the river!",
         "success": "Splash! A stepping stone pops up!"
       },
-      "format": "stones"
+      "format": "stones",
+      "cutscene": "cable"
     }
   },
   {
@@ -468,7 +471,8 @@
         "success": "The skybridge rolls out like a ribbon!"
       },
       "paintDoor": 0.34,
-      "layoutSeed": 14
+      "layoutSeed": 14,
+      "cutscene": "sky-note"
     }
   },
   {
@@ -563,7 +567,8 @@
         "story": "The king hid flowers in this vault. Spell the word to unlock it!",
         "success": "The vault opens and flowers spill out!"
       },
-      "layoutSeed": 17
+      "layoutSeed": 17,
+      "cutscene": "vault"
     }
   },
   {
@@ -670,7 +675,8 @@
         "story": "The king's giant phone controls the robot bunnies. Spell the word to jam it!",
         "success": "Buzz! The king's phone gets all jumbled!"
       },
-      "layoutSeed": 20
+      "layoutSeed": 20,
+      "cutscene": "king-secret"
     }
   },
   {
