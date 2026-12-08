@@ -6,7 +6,7 @@ import { consumeJustUpdated, versionLabel } from '../updates';
 import { CAMPAIGN_LEVEL_COUNT, peekCampaign } from '../spelling/campaign';
 import { loadPrefs, prefersReducedMotion, savePrefs } from '../audio/prefs';
 import {
-  BAND, CREAM_CSS, FocusNav, GOLD_CSS, PLUM_SOFT, RASPBERRY, TEAL, addStoryUpdateButton, drawOrnament,
+  BAND, CREAM_CSS, FocusNav, PLUM_SOFT, RASPBERRY, TEAL, addStoryUpdateButton, drawOrnament,
   fallbackCoverTexture, makeStoryButton, makeStoryNote, placeCover, scrimTexture, serifStyle
 } from '../game/storybookUi';
 
@@ -64,7 +64,6 @@ export class TitleScene extends Phaser.Scene {
 
     // Title block, a little higher on taller screens.
     const ty = -BAND * 0.45;
-    this.add.text(COL, 72 + ty, 'A  STORYBOOK  ADVENTURE', textStyle(14, GOLD_CSS, true)).setOrigin(0.5).setLetterSpacing(2);
     const title = this.add.text(COL, 136 + ty, 'Robot Bunnies', serifStyle(66, CREAM_CSS, {
       shadow: { offsetX: 0, offsetY: 4, color: 'rgba(194,42,94,0.85)', blur: 0, fill: true }
     })).setOrigin(0.5);
