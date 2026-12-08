@@ -1,4 +1,5 @@
 import levels from '../content/levels.json';
+import { SEEK_LINES } from '../game/seekData';
 
 /** Fixed lines spoken outside cutscene captions. Each one has a pre-generated clip (npm run narration). */
 export const NARRATION = {
@@ -7,7 +8,8 @@ export const NARRATION = {
   ridensee: 'Ridensee to the rescue!',
   bossStars: 'Tap the glowing stars to shoot arrows!',
   shrink: 'Tap Lyla to shrink!',
-  newSticker: 'New sticker!'
+  newSticker: 'New sticker!',
+  ...SEEK_LINES
 } as const;
 
 export const levelCompleteLine = (id: number): string => `Level ${id} complete!`;
