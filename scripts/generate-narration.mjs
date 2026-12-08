@@ -18,17 +18,18 @@ try {
   await build({
     stdin: {
       contents: `export { CUTSCENES } from './src/game/cutscenes';
-export { NARRATION } from './src/audio/narrationLines';
+export { NARRATION, LEVEL_LINES } from './src/audio/narrationLines';
 export { narrationKey } from './src/audio/narrationKey';`,
       resolveDir: process.cwd(), loader: 'ts'
     },
     bundle: true, format: 'esm', platform: 'node', outfile: bundled, logLevel: 'error'
   });
-  const { CUTSCENES, NARRATION, narrationKey } = await import(pathToFileURL(bundled).href);
+  const { CUTSCENES, NARRATION, LEVEL_LINES, narrationKey } = await import(pathToFileURL(bundled).href);
 
   const lines = [...new Set([
     ...Object.values(CUTSCENES).flatMap(c => c.panels.map(p => p.caption)),
-    ...Object.values(NARRATION)
+    ...Object.values(NARRATION),
+    ...LEVEL_LINES
   ])];
 
   mkdirSync(OUT, { recursive: true });

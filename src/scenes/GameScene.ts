@@ -32,7 +32,7 @@ import { presentSpelling } from '../ui/SpellingPanel';
 import { play, type Sfx } from '../audio/sfx';
 import { loadPrefs, prefersReducedMotion, savePrefs } from '../audio/prefs';
 import { speak, stopSpeech } from '../audio/speech';
-import { NARRATION } from '../audio/narrationLines';
+import { NARRATION, levelCompleteLine } from '../audio/narrationLines';
 import { earnStickers } from '../game/stickers';
 
 const levels = levelsJson as LevelOutline[];
@@ -1648,6 +1648,7 @@ export class GameScene extends Phaser.Scene {
     const total = this.add.text(450, 312, `${this.campaign.totalFlowers} flowers in Lyla's fanny pack`, textStyle(18, '#6a5080', false)).setOrigin(0.5);
     root.add([dim, panel, title, lyla, icon, count, total]);
     this.revealSticker(root, this.level.id);
+    if (loadPrefs().narration) void speak(levelCompleteLine(this.level.id), 1).then(() => this.state === 'done' && speak(NARRATION.newSticker, 1));
     burst(this, 480, 135, 12, 'sparkle-gold', 950);
     this.tweens.add({ targets: lyla, y: 270, duration: 300, yoyo: true, repeat: -1, ease: 'Quad.easeOut' });
 
