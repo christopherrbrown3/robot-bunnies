@@ -4,7 +4,7 @@ import { COVER_HEIGHT, LOGICAL_HEIGHT, setupCamera } from '../game/hidpi';
 import { burst, textStyle } from '../game/ui';
 import { circle, makeTexture, star } from '../game/art';
 import { PARENT_EVENT, levels, refreshOnDataChange, startAdventure } from '../game/flow';
-import { CAMPAIGN_LEVEL_COUNT, getOrStartCampaign, type SavedCampaign } from '../spelling/campaign';
+import { CAMPAIGN_LEVEL_COUNT, clearCampaign, getOrStartCampaign, type SavedCampaign } from '../spelling/campaign';
 import { getActiveWeek, loadSpellingData } from '../spelling/store';
 import { loadPrefs, prefersReducedMotion } from '../audio/prefs';
 import { CUTSCENES, STORYBOOK_ORDER } from '../game/cutscenes';
@@ -256,6 +256,7 @@ export class MapScene extends Phaser.Scene {
     nav.add(makeStoryButton(this, 218, fy, 136, 50, '📖 Stories', () => this.openStorybook(), { fill: TEAL, fontSize: 18, ariaLabel: 'Stories' }));
     nav.add(makeStoryButton(this, 358, fy, 124, 50, 'Stickers', () => this.scene.start('StickerBook'), { fill: RASPBERRY, fontSize: 18 }));
     nav.add(makeStoryButton(this, 504, fy, 140, 50, 'Grown-ups', () => window.dispatchEvent(new Event(PARENT_EVENT)), { fill: PLUM_SOFT, fontSize: 18 }));
+    nav.add(makeStoryButton(this, 664, fy, 148, 50, '↺ Restart', () => this.confirmRestart(), { fill: PLUM_SOFT, fontSize: 18, ariaLabel: 'Restart the story from level 1' }));
 
     this.showInfo(current, campaign);
     if (campaign.nextLevelIndex === 0 && !campaign.level && campaign.runNumber > 0) burst(this, pts[0][0], pts[0][1], 10, 'sparkle-gold');
@@ -277,6 +278,32 @@ export class MapScene extends Phaser.Scene {
     // Mark the selected medallion.
     const [x, y] = trailPositions(CAMPAIGN_LEVEL_COUNT)[i];
     this.selectMark.clear().lineStyle(2, INK, 0.7).strokeCircle(x, y, NODE_R + 9);
+  }
+
+  /** Starts the story over from level 1. Words, stickers and the garden are kept. */
+  private confirmRestart(): void {
+    if (this.overlay) return;
+    const nav = this.nav;
+    const root = this.add.container(0, 0).setDepth(100);
+    this.overlay = root;
+    const close = (): void => { root.destroy(); this.overlay = undefined; nav.popLayer(); };
+    nav.pushLayer(close);
+    const dim = this.add.rectangle(480, 270, 960, COVER_HEIGHT, 0x1e0f28, 0.62).setInteractive();
+    const page = this.add.graphics();
+    page.fillStyle(INK, 0.4).fillRoundedRect(204, 136, 560, 270, 18);
+    page.fillStyle(CREAM, 1).fillRoundedRect(200, 130, 560, 270, 18);
+    page.lineStyle(3, INK, 1).strokeRoundedRect(200, 130, 560, 270, 18);
+    root.add([dim, page,
+      this.add.text(480, 186, 'Start the story over?', serifStyle(32, INK_CSS)).setOrigin(0.5),
+      this.add.text(480, 252, 'Lyla goes back to Level 1.\nStickers and spelling words are kept.', serifStyle(20, '#5a3f66', { align: 'center', fontStyle: 'italic' })).setOrigin(0.5)]);
+    const yes = makeStoryButton(this, 360, 344, 220, 58, 'Start over', () => {
+      clearCampaign();
+      this.scene.restart();
+    }, { fill: RASPBERRY, fontSize: 21 });
+    const no = makeStoryButton(this, 600, 344, 220, 58, 'Keep playing', close, { fill: TEAL, fontSize: 21 });
+    root.add([yes.target, no.target]);
+    nav.add(yes);
+    nav.add(no, true);
   }
 
   private openStorybook(): void {
