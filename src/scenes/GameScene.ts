@@ -33,6 +33,7 @@ import { play, type Sfx } from '../audio/sfx';
 import { loadPrefs, prefersReducedMotion, savePrefs } from '../audio/prefs';
 import { speak, stopSpeech } from '../audio/speech';
 import { NARRATION } from '../audio/narrationLines';
+import { earnStickers } from '../game/stickers';
 
 const levels = levelsJson as LevelOutline[];
 
@@ -1631,6 +1632,7 @@ export class GameScene extends Phaser.Scene {
       return;
     }
     this.campaign = completed;
+    earnStickers(completed.nextLevelIndex);
     const last = this.levelIndex + 1 >= CAMPAIGN_LEVEL_COUNT;
     this.time.delayedCall(800, () => this.showLevelComplete(last));
   }
@@ -1640,11 +1642,12 @@ export class GameScene extends Phaser.Scene {
     const dim = this.add.rectangle(480, 270, 960, COVER_HEIGHT, 0x1e1238, 0.5).setInteractive();
     const panel = makePanel(this, 480, 270, 580, 380);
     const title = this.add.text(480, 135, `Level ${this.level.id} complete!`, textStyle(38, '#6e3b9d')).setOrigin(0.5);
-    const lyla = this.add.image(330, 290, 'lyla-cheer').setScale(1.1);
-    const icon = this.add.image(510, 250, 'flower-icon').setScale(1.4);
-    const count = this.add.text(545, 250, `× ${this.flowerCount}`, textStyle(40, '#c0307a')).setOrigin(0, 0.5);
-    const total = this.add.text(575, 312, `${this.campaign.totalFlowers} flowers in Lyla's fanny pack`, textStyle(19, '#6a5080', false)).setOrigin(0.5);
+    const lyla = this.add.image(275, 290, 'lyla-cheer').setScale(1.1);
+    const icon = this.add.image(400, 250, 'flower-icon').setScale(1.4);
+    const count = this.add.text(435, 250, `× ${this.flowerCount}`, textStyle(40, '#c0307a')).setOrigin(0, 0.5);
+    const total = this.add.text(450, 312, `${this.campaign.totalFlowers} flowers in Lyla's fanny pack`, textStyle(18, '#6a5080', false)).setOrigin(0.5);
     root.add([dim, panel, title, lyla, icon, count, total]);
+    this.revealSticker(root, this.level.id);
     burst(this, 480, 135, 12, 'sparkle-gold', 950);
     this.tweens.add({ targets: lyla, y: 270, duration: 300, yoyo: true, repeat: -1, ease: 'Quad.easeOut' });
 
@@ -1653,6 +1656,28 @@ export class GameScene extends Phaser.Scene {
     const map = makeButton(this, 360, 400, 180, 66, '🗺 Map', () => this.scene.start('Map'), { color: 0x8f53b5, fontSize: 24 });
     root.add([next, map]);
     pinToScreen(root);
+  }
+
+  /** Pop this level's sticker onto the complete panel; skipped quietly if its art cannot load. */
+  private revealSticker(root: Phaser.GameObjects.Container, id: number): void {
+    const key = `sticker-${id}`;
+    const show = (): void => {
+      if (!root.active) return;
+      const img = this.add.image(655, 238, key).setAngle(-8);
+      const target = 128 / Math.max(img.width, img.height);
+      const label = this.add.text(655, 322, 'New sticker!', textStyle(20, '#c0307a')).setOrigin(0.5);
+      root.add([img, label]);
+      if (prefersReducedMotion()) { img.setScale(target); return; }
+      img.setScale(0);
+      label.setAlpha(0);
+      this.tweens.add({ targets: img, scale: target, angle: 6, duration: 520, delay: 500, ease: 'Back.easeOut' });
+      this.tweens.add({ targets: label, alpha: 1, duration: 300, delay: 800 });
+      this.time.delayedCall(500, () => burst(this, 655, 238, 10, 'sparkle-gold', 950));
+    };
+    if (this.textures.exists(key)) { show(); return; }
+    this.load.once(`filecomplete-image-${key}`, show);
+    this.load.image(key, `${import.meta.env.BASE_URL}art/stickers/sticker-${id}.png`);
+    this.load.start();
   }
 
   private goNext(last: boolean): void {
