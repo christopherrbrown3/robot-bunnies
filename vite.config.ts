@@ -43,6 +43,14 @@ export default defineConfig(({ command, isPreview }) => ({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,jpg,webp,woff2,json,m4a}'],
+        // Stickers are only needed in the book and on the level-complete panel, so they are
+        // cached the first time they are seen instead of adding 2.6 MB to the first install.
+        globIgnores: ['art/stickers/**'],
+        runtimeCaching: [{
+          urlPattern: ({ url }) => url.pathname.includes('/art/stickers/'),
+          handler: 'CacheFirst',
+          options: { cacheName: 'stickers', expiration: { maxEntries: 40 } }
+        }],
         cleanupOutdatedCaches: true
       }
     })
