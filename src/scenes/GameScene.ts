@@ -32,6 +32,7 @@ import { presentSpelling } from '../ui/SpellingPanel';
 import { play, type Sfx } from '../audio/sfx';
 import { loadPrefs, prefersReducedMotion, savePrefs } from '../audio/prefs';
 import { speak, stopSpeech } from '../audio/speech';
+import { NARRATION } from '../audio/narrationLines';
 
 const levels = levelsJson as LevelOutline[];
 
@@ -753,7 +754,7 @@ export class GameScene extends Phaser.Scene {
       targets: police, x: cageX + 150, duration: 1300, ease: 'Sine.easeInOut',
       onComplete: () => {
         police.setTexture('police-cheer');
-        const msg = 'Psst, Lyla! Here is a key! The king is secretly EVIL. He controls robot bunnies with his phone!';
+        const msg = NARRATION.keyHint;
         const bubble = makeBubble(this, cageX + 170, GROUND_Y - 200, msg, 400);
         bubble.setDepth(40);
         if (loadPrefs().narration) void speak(msg, 0.95);
@@ -1216,7 +1217,7 @@ export class GameScene extends Phaser.Scene {
         this.time.delayedCall(900, () => {
           if (finished) return;
           caption.setText('Ridensee to the rescue! ZOOM!');
-          if (loadPrefs().narration) void speak('Ridensee to the rescue!', 1);
+          if (loadPrefs().narration) void speak(NARRATION.ridensee, 1);
           play('whoosh');
           for (let i = 0; i < 4; i++) {
             const line = this.add.image(-100, 360 + i * 22, 'speedline');
@@ -1422,7 +1423,7 @@ export class GameScene extends Phaser.Scene {
     const dim = this.add.rectangle(480, 270, 960, COVER_HEIGHT, 0x1e1238, 0.55).setInteractive();
     const panel = makePanel(this, 480, 275, 840, 430);
     const title = this.add.text(480, 100, 'Rainbow Paint Door!', textStyle(34, '#6e3b9d')).setOrigin(0.5);
-    const instruction = 'Tap the paints in rainbow order: red, orange, yellow, green, blue, purple.';
+    const instruction = NARRATION.paintDoor;
     const help = this.add.text(560, 150, instruction, textStyle(20, '#4f3761', true, { align: 'center', wordWrap: { width: 600 } })).setOrigin(0.5, 0);
     const door = this.add.image(170, 300, 'paint-door').setScale(0.8);
     root.add([dim, panel, title, help, door]);
@@ -1506,10 +1507,10 @@ export class GameScene extends Phaser.Scene {
       onComplete: () => {
         this.cameras.main.shake(reducedShake(), 0.006);
         this.tweens.add({ targets: this.monster, scaleY: 1.03, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
-        const bubble = makeBubble(this, arena + 300, 150, 'Tap the glowing stars to shoot arrows!', 380);
+        const bubble = makeBubble(this, arena + 300, 150, NARRATION.bossStars, 380);
         bubble.setDepth(40);
         this.bossHint = bubble;
-        if (loadPrefs().narration) void speak('Tap the glowing stars to shoot arrows!', 0.95);
+        if (loadPrefs().narration) void speak(NARRATION.bossStars, 0.95);
         this.spawnBossStars(mx);
         this.time.addEvent({ delay: 3800, loop: true, callback: () => this.bossStomp() });
       }
@@ -1771,10 +1772,10 @@ export class GameScene extends Phaser.Scene {
 
   private showDangerBubble(): void {
     if (!this.dangerBubble) {
-      this.dangerBubble = makeBubble(this, 0, 0, 'Tap Lyla to shrink!', 250).setDepth(45);
+      this.dangerBubble = makeBubble(this, 0, 0, NARRATION.shrink, 250).setDepth(45);
       if (!this.tipsShown.has('danger-voice') && loadPrefs().narration) {
         this.tipsShown.add('danger-voice');
-        void speak('Tap Lyla to shrink!', 1);
+        void speak(NARRATION.shrink, 1);
       }
     }
     this.dangerBubble.setPosition(this.lyla.x, this.lyla.y - 200);
