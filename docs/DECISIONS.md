@@ -132,3 +132,11 @@ Requested by the project owner: "Add a new Christmas themed level somewhere in t
 - No new danger: the level has no tiger, monkeys or hand, only gifts to hop over and bells to tap.
 - Saved adventures from before the change carry on: finished levels and results are kept, a player who hasn't reached Level 12 yet plays the Christmas level when they get there, and a player partway through a later level stays in that level with their checkpoint. The renumbered levels keep their exact layouts.
 
+
+## Storybook overhaul — December 2026
+
+Builder's choices, not canon; Zoey may want to change any of them.
+
+- **Chapters on the story map:** the 23 levels are grouped into five acts for the map's chapter tabs: I The Pink Castle (1–3), II Sky & Gardens (4–7), III Zoo, River & Snow (8–12), IV The King's Secret (13–18), V The Brave Finale (19–23). The grouping follows the existing cutscene beats.
+- **Field discoveries:** every level has one optional signpost with a short spelling-themed activity (spot, echo or rescue). Finishing it gives three flowers and a map stamp; skipping it changes nothing. Most levels also have a spring that launches Lyla over a trail of three flowers.
+- **Narration:** the fixed story lines are spoken by a pre-generated Kokoro voice (Bella) so they sound natural; spelling words still use the parent's recordings first.
