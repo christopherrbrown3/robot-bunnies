@@ -8,6 +8,9 @@ import { generateStoryFrame } from '../game/sceneArt';
 import { loadPrefs, markCutsceneSeen } from '../audio/prefs';
 import { speak, stopSpeech } from '../audio/speech';
 
+/** One load attempt per art key per session; failures keep the procedural art. */
+const attempted = new Set<PanelArt>();
+
 interface CutsceneData { id: string; next: 'Game' | 'Map' | 'Finale' | 'Title' }
 
 export class CutsceneScene extends Phaser.Scene {
@@ -51,11 +54,36 @@ export class CutsceneScene extends Phaser.Scene {
     const cut = CUTSCENES[this.dataIn.id];
     const panel = cut.panels[this.index];
     this.stage.removeAll(true);
-    this.paint(panel.art);
+    this.paintPanel(panel.art);
     this.caption.setText(panel.caption);
     const last = this.index === cut.panels.length - 1;
     (this.nextBtn.list[1] as Phaser.GameObjects.Text).setText(last ? (this.dataIn.next === 'Game' ? "Let's go! ▶" : 'Done ▶') : 'Next ▶');
     if (loadPrefs().narration) this.read();
+  }
+
+  /** Painted illustration when available (lazy-loaded once per key); procedural art otherwise. */
+  private paintPanel(art: PanelArt): void {
+    const key = `cut-${art}`;
+    if (this.textures.exists(key)) {
+      // Cover the 868x348 storybook window, centred.
+      const src = this.textures.get(key).getSourceImage() as { width: number; height: number };
+      const s = Math.max(868 / src.width, 348 / src.height);
+      this.stage.add(this.add.image(480, 200, key).setScale(s));
+      return;
+    }
+    this.paint(art);
+    if (attempted.has(art)) return;
+    attempted.add(art);
+    this.load.image(key, `${import.meta.env.BASE_URL}art/cutscenes/${art}.jpg`);
+    this.load.once(Phaser.Loader.Events.COMPLETE, () => {
+      if (!this.sys.isActive() || !this.textures.exists(key)) return;
+      const cur = CUTSCENES[this.dataIn.id].panels[this.index];
+      if (cur.art !== art) return;
+      this.stage.removeAll(true);
+      this.tweens.killAll();
+      this.paintPanel(art);
+    });
+    this.load.start();
   }
 
   private read(): void {
@@ -105,6 +133,9 @@ export class CutsceneScene extends Phaser.Scene {
   }
 
   private paint(art: PanelArt): void {
+    // Panels added with painted art only reuse an existing procedural scene as their fallback.
+    if (art === 'bow-ready') art = 'bow-hint';
+    else if (art === 'zoo-shrink') art = 'lyla-hello';
     switch (art) {
       case 'lyla-hello': {
         this.backdrop('meadow');
