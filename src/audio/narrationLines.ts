@@ -1,4 +1,5 @@
 import levels from '../content/levels.json';
+import { SEEK_LINES } from '../game/seekData';
 
 /** "Sun starts with S." spoken when a Workshop picture lands in the right place. */
 const STARTS_WITH = {
@@ -23,7 +24,8 @@ export const NARRATION = {
   robotIntro: 'Build the robot! Match each part to its first letter.',
   robotDone: 'Hooray! The robot is awake! It is going to help Lyla!',
   tryAgain: 'Not quite. Try again!',
-  ...STARTS_WITH
+  ...STARTS_WITH,
+  ...SEEK_LINES
 } as const;
 
 export const levelCompleteLine = (id: number): string => `Level ${id} complete!`;
