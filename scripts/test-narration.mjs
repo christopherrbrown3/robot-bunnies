@@ -13,15 +13,15 @@ try {
   await build({
     stdin: {
       contents: `export { CUTSCENES } from './src/game/cutscenes';
-export { NARRATION } from './src/audio/narrationLines';
+export { NARRATION, LEVEL_LINES } from './src/audio/narrationLines';
 export { narrationKey } from './src/audio/narrationKey';`,
       resolveDir: process.cwd(), loader: 'ts'
     },
     bundle: true, format: 'esm', platform: 'node', outfile: out, logLevel: 'error'
   });
-  const { CUTSCENES, NARRATION, narrationKey } = await import(pathToFileURL(out).href);
+  const { CUTSCENES, NARRATION, LEVEL_LINES, narrationKey } = await import(pathToFileURL(out).href);
   const manifest = JSON.parse(readFileSync(join(DIR, 'manifest.json'), 'utf8'));
-  const lines = [...Object.values(CUTSCENES).flatMap(c => c.panels.map(p => p.caption)), ...Object.values(NARRATION)];
+  const lines = [...Object.values(CUTSCENES).flatMap(c => c.panels.map(p => p.caption)), ...Object.values(NARRATION), ...LEVEL_LINES];
 
   for (const line of lines) {
     const file = manifest[narrationKey(line)];

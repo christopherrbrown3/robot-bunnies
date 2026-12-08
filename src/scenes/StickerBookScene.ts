@@ -4,7 +4,9 @@ import { setupCamera } from '../game/hidpi';
 import { circle, makeTexture, star } from '../game/art';
 import { levels } from '../game/flow';
 import { CAMPAIGN_LEVEL_COUNT, getOrStartCampaign } from '../spelling/campaign';
-import { prefersReducedMotion } from '../audio/prefs';
+import { loadPrefs, prefersReducedMotion } from '../audio/prefs';
+import { speak } from '../audio/speech';
+import { levelTitleLine } from '../audio/narrationLines';
 import { earnStickers, readStickers } from '../game/stickers';
 import {
   BAND, CREAM, CREAM_CSS, FocusNav, GOLD, INK, INK_CSS, PLUM_SOFT, PLUM_SOFT_CSS, RASPBERRY_CSS,
@@ -105,6 +107,7 @@ export class StickerBookScene extends Phaser.Scene {
       slot.setInteractive({ useHandCursor: true });
       const pick = (): void => {
         caption.setText(`Level ${id} · ${levels[i].title}`);
+        if (loadPrefs().narration) void speak(levelTitleLine(levels[i].title), 0.95);
         fitCaption();
         if (calm) return;
         this.tweens.killTweensOf(slot);
