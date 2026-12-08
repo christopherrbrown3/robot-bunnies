@@ -7,7 +7,9 @@ export const NARRATION = {
   ridensee: 'Ridensee to the rescue!',
   bossStars: 'Tap the glowing stars to shoot arrows!',
   shrink: 'Tap Lyla to shrink!',
-  newSticker: 'New sticker!'
+  newSticker: 'New sticker!',
+  runnerZoo: 'Run, Lyla! Tap up or down to change lanes and pick up flowers. The silly monkey is chasing you!',
+  runnerCastle: 'Run, Lyla! Tap up or down to change lanes and pick up flowers. The silly tiger is chasing you!'
 } as const;
 
 export const levelCompleteLine = (id: number): string => `Level ${id} complete!`;
