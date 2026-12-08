@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { setupCamera } from '../game/hidpi';
 import { textStyle } from '../game/ui';
 import { PARENT_EVENT, hasActiveList, levels, refreshOnDataChange, startAdventure } from '../game/flow';
+import { addDailyGift } from '../game/dailyGift';
 import { consumeJustUpdated, versionLabel } from '../updates';
 import { CAMPAIGN_LEVEL_COUNT, peekCampaign } from '../spelling/campaign';
 import { loadPrefs, prefersReducedMotion, savePrefs } from '../audio/prefs';
@@ -122,6 +123,7 @@ export class TitleScene extends Phaser.Scene {
     }, { fill: PLUM_SOFT, fontSize: 24, ariaLabel: 'Sound on or off' });
     nav.add(soundBtn);
     addStoryUpdateButton(this, nav, 728, 44 - BAND, 250);
+    addDailyGift(this, nav, 805, 120 - BAND);
     this.add.text(16, 12 - BAND, versionLabel(), textStyle(12, CREAM_CSS, true)).setAlpha(0.6);
 
     if (consumeJustUpdated()) this.showNote('Robot Bunnies is up to date! ✨', 2600);
