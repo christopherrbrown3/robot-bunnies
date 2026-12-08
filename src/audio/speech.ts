@@ -1,4 +1,5 @@
-/** Browser text-to-speech with graceful failure (FINAL_SPEC §4, step 2). */
+/** Narration clips, then browser text-to-speech, with graceful failure (FINAL_SPEC §4, step 2). */
+import { playNarration, stopNarration, unlockNarration } from './narration';
 
 export function speechAvailable(): boolean {
   return typeof window !== 'undefined' && 'speechSynthesis' in window &&
@@ -25,6 +26,7 @@ if (speechAvailable()) {
 
 /** Prime speech from a user gesture so later automatic prompts can speak on iPad. */
 export function unlockSpeech(): void {
+  unlockNarration();
   if (!speechAvailable()) return;
   try {
     const u = new SpeechSynthesisUtterance(' ');
@@ -34,6 +36,7 @@ export function unlockSpeech(): void {
 }
 
 export function stopSpeech(): void {
+  stopNarration();
   if (speechAvailable()) {
     try { window.speechSynthesis.cancel(); } catch { /* ignore */ }
   }
@@ -43,7 +46,13 @@ export function stopSpeech(): void {
  * Speak text. Resolves true when speech started (and ended), false when TTS is
  * unavailable or errored, so callers can show the visual Peek fallback.
  */
-export function speak(text: string, rate = 0.85): Promise<boolean> {
+export async function speak(text: string, rate = 0.85): Promise<boolean> {
+  stopSpeech();
+  if (await playNarration(text)) return true;
+  return speakWithBrowser(text, rate);
+}
+
+function speakWithBrowser(text: string, rate: number): Promise<boolean> {
   if (!speechAvailable()) return Promise.resolve(false);
   return new Promise(resolve => {
     let started = false;

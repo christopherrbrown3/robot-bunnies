@@ -1,0 +1,60 @@
+/**
+ * Pre-generated narration clips for the game's fixed lines. speak() tries these
+ * first and falls back to on-device text-to-speech for anything without a clip.
+ */
+import { narrationKey } from './narrationKey';
+
+const BASE = `${import.meta.env.BASE_URL}audio/narration/`;
+
+let manifest: Promise<Record<string, string>> | null = null;
+let player: HTMLAudioElement | null = null;
+
+function loadManifest(): Promise<Record<string, string>> {
+  manifest ??= fetch(`${BASE}manifest.json`)
+    .then(r => (r.ok ? r.json() as Promise<Record<string, string>> : {}))
+    .catch(() => ({}));
+  return manifest;
+}
+
+function element(): HTMLAudioElement {
+  player ??= new Audio();
+  return player;
+}
+
+/** Prime the clip player from a user gesture (iPad autoplay rules). */
+export function unlockNarration(): void {
+  const el = element();
+  try {
+    el.muted = true;
+    el.src = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
+    const attempt = el.play();
+    if (attempt) void attempt.then(() => { el.pause(); el.muted = false; }).catch(() => { el.muted = false; });
+    else el.muted = false;
+  } catch { el.muted = false; }
+}
+
+export function stopNarration(): void {
+  if (player) {
+    try { player.pause(); } catch { /* ignore */ }
+  }
+}
+
+/** Resolves true when a clip existed and played to the end, false so the caller can fall back. */
+export async function playNarration(text: string): Promise<boolean> {
+  const file = (await loadManifest())[narrationKey(text)];
+  if (!file) return false;
+  const el = element();
+  el.muted = false;
+  el.src = BASE + file;
+  return new Promise(resolve => {
+    let settled = false;
+    const finish = (ok: boolean): void => { if (!settled) { settled = true; resolve(ok); } };
+    el.onended = () => finish(true);
+    el.onerror = () => finish(false);
+    el.onpause = () => finish(el.ended);
+    try {
+      const attempt = el.play();
+      if (attempt) attempt.catch(() => finish(false));
+    } catch { finish(false); }
+  });
+}
