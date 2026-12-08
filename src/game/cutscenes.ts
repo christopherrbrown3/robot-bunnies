@@ -12,7 +12,8 @@ export type PanelArt =
   | 'rainbow-jump' | 'zoo-warning' | 'workshop' | 'bow-hint'
   | 'monster-appears' | 'monster-friendly' | 'robots-free' | 'flowers-home'
   | 'christmas-village' | 'christmas-elves'
-  | 'bow-ready' | 'zoo-shrink';
+  | 'bow-ready' | 'zoo-shrink'
+  | 'pink-note' | 'gus-hello' | 'moon-whisper' | 'cable-trail' | 'vault-glow' | 'king-secret';
 
 export interface Panel { art: PanelArt; caption: string }
 export interface Cutscene { id: string; title: string; panels: Panel[] }
@@ -67,6 +68,56 @@ export const CUTSCENES: Record<string, Cutscene> = {
     panels: [
       { art: 'monster-appears', caption: 'A GIANT monster guards the last magic flowers!' },
       { art: 'bow-ready', caption: 'Lyla gets her bow and arrows ready. Tap the glowing stars to aim!' }
+    ]
+  },
+  // Extra story beats (PROPOSED, not Zoey's canon): a clue about the king's phone in each act and a
+  // snail named Gus who is always "almost there". STORYBOOK_ORDER stays as is so the map list is unchanged.
+  clouds: {
+    id: 'clouds', title: 'A Note in the Clouds',
+    panels: [
+      { art: 'rainbow-jump', caption: 'Lyla hops up, up, up into the fluffy clouds.' },
+      { art: 'pink-note', caption: 'A sparkly pink note floats by! It has a tiny battery drawn on it, and it says 1%.' },
+      { art: 'gus-hello', caption: "A little snail waves. \"Hi! I'm Gus! I'm almost there!\" Where is Gus going? Nobody knows." }
+    ]
+  },
+  moonlight: {
+    id: 'moonlight', title: 'The Moonlight Whisper',
+    panels: [
+      { art: 'lyla-hello', caption: 'Lyla tiptoes into the moonlit meadow. Shh! The flowers are glowing.' },
+      { art: 'moon-whisper', caption: 'The Bunny Police whisper: "Every flower the bunnies bring makes the king\'s phone glow a little brighter."' },
+      { art: 'gus-hello', caption: 'Plop! Gus slides in. "Am I late?" Lyla is already leaving. "Almost there!" says Gus.' }
+    ]
+  },
+  cable: {
+    id: 'cable', title: 'The Sparkly Cable',
+    panels: [
+      { art: 'lyla-hello', caption: 'Lyla reaches the sparkling river. Is that Gus, riding a lily pad? "Almost there!" he calls.' },
+      { art: 'cable-trail', caption: 'Look! A long, sparkly cable lies on the ground. It glows brighter with every flower.' },
+      { art: 'king-phone', caption: "Lyla follows the cable with her eyes. It goes all the way to the king's phone!" }
+    ]
+  },
+  'sky-note': {
+    id: 'sky-note', title: 'Gus Gets There First',
+    panels: [
+      { art: 'rainbow-jump', caption: 'Back in the rainbow! Gus is already waiting at the top. "Told you I would get here!"' },
+      { art: 'pink-note', caption: 'He found another pink note. It says: "Sparkle low! Bring more flowers!" The king wrote it.' },
+      { art: 'king-phone', caption: "So the king's phone needs flowers to work! Lyla's ears wiggle. She is close to the secret." }
+    ]
+  },
+  vault: {
+    id: 'vault', title: 'The Glowing Vault',
+    panels: [
+      { art: 'vault-glow', caption: 'The vault is full of glowing flowers. Their sparkle trickles down a cable, toward the castle.' },
+      { art: 'workshop', caption: 'Uh-oh. Gus is stuck in a flowerpot! "Almost there," he says. "Almost out, too."' },
+      { art: 'lyla-hello', caption: 'Lyla pulls Gus out and keeps the flowers safe. No more sparkle for the king!' }
+    ]
+  },
+  'king-secret': {
+    id: 'king-secret', title: "The King's Secret",
+    panels: [
+      { art: 'king-secret', caption: 'Lyla peeks into the castle. The king hugs his phone. It says 1%! "Please, a few more flowers!"' },
+      { art: 'monster-appears', caption: 'That is the secret! The phone runs on flower sparkle. The last flowers are guarded by a GIANT monster!' },
+      { art: 'gus-hello', caption: 'Gus slides in at last. "I am here! Right on time!" Everybody laughs.' }
     ]
   },
   ending: {

@@ -6,6 +6,10 @@ import { StickerBookScene } from './scenes/StickerBookScene';
 import { GardenScene } from './scenes/GardenScene';
 import { CutsceneScene } from './scenes/CutsceneScene';
 import { GameScene } from './scenes/GameScene';
+import { RunnerScene } from './scenes/formats/RunnerScene';
+import { SeekScene } from './scenes/formats/SeekScene';
+import { StonesScene } from './scenes/formats/StonesScene';
+import { WorkshopScene } from './scenes/formats/WorkshopScene';
 import { FinaleScene } from './scenes/FinaleScene';
 import { initializeParentCorner } from './ui/ParentCorner';
 import { initializePracticeSession } from './ui/PracticeSession';
@@ -62,7 +66,7 @@ const game = new Phaser.Game({
   disableContextMenu: true,
   physics: { default: 'arcade', arcade: { gravity: { x: 0, y: 1500 }, debug: false } },
   callbacks: { postBoot: followGameContainer },
-  scene: [BootScene, TitleScene, MapScene, StickerBookScene, GardenScene, CutsceneScene, GameScene, FinaleScene]
+  scene: [BootScene, TitleScene, MapScene, StickerBookScene, GardenScene, CutsceneScene, GameScene, RunnerScene, SeekScene, StonesScene, WorkshopScene, FinaleScene]
 });
 
 // Automated playtesting hook (only with ?debug in the URL).

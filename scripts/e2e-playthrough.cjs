@@ -30,7 +30,7 @@ const week = { schemaVersion: 2, activeWeekId: 'w1', weeks: [{ id: 'w1', label: 
   // The canvas is 960 logical px wide and as tall as the screen's shape needs (720 on this 4:3 window).
   const H = await page.evaluate(() => { const s = window.__rbGame.scale; return 960 * s.height / s.width; });
   const tap = async (x, y) => page.mouse.click(box.x + x * box.width / 960, box.y + y * box.height / H);
-  const G = (body, arg) => page.evaluate(([b, a]) => new Function('g', 'a', b)(window.__rbGame.scene.getScene('Game'), a), [body, arg]);
+  const G = (body, arg) => page.evaluate(([b, a]) => new Function('g', 'a', b)(window.__rbGame.scene.getScenes(true).find(x => x.level) || window.__rbGame.scene.getScene('Game'), a), [body, arg]);
   const panelOpen = () => page.evaluate(() => { const p = document.querySelector('#spell-panel'); return !!p && !p.hidden; });
   const campaign = () => page.evaluate(() => JSON.parse(localStorage.getItem('robot-bunnies.campaign.v2')));
 
@@ -40,7 +40,12 @@ const week = { schemaVersion: 2, activeWeekId: 'w1', weeks: [{ id: 'w1', label: 
   for (let lvl = 1; lvl <= LEVELS; lvl++) {
     await page.evaluate(() => window.__rbGame.scene.getScenes(true)[0].scene.start('Game'));
     for (let i = 0; i < 100; i++) { await page.waitForTimeout(100); if (await G('return g.level ? g.level.id : 0') === lvl) break; }
-    if (lvl !== 1) {
+    const format = require('../src/content/levels.json')[lvl - 1].play.format;
+    if (format) {
+      // Mini-game levels: the scene finishes its own game on request, then the normal spelling prompt appears.
+      for (let i = 0; i < 60; i++) { if (await G('return !!g.debugSolve && g.state === "playing";')) break; await page.waitForTimeout(100); }
+      await G('g.debugSolve();');
+    } else if (lvl !== 1) {
       for (let i = 0; i < 60; i++) { if ((await G('return g.state;')) === 'running') break; await page.waitForTimeout(100); }
       const target = await G('const L = g.layout; return L.arenaX !== null ? L.arenaX - 150 : L.trigger.x - 300;');
       await G('g.lyla.body.reset(a, 470);', target);
@@ -73,7 +78,7 @@ const week = { schemaVersion: 2, activeWeekId: 'w1', weeks: [{ id: 'w1', label: 
       await page.waitForTimeout(120);
     }
     await page.waitForTimeout(lvl === LEVELS ? 4000 : 1500);
-    await G('g.lyla.body.reset(a, 470);', (await G('return g.layout.portalX;')) - 200);
+    if (!format) await G('g.lyla.body.reset(a, 470);', (await G('return g.layout.portalX;')) - 200);
     let done = false;
     for (let i = 0; i < 120 && !done; i++) { await page.waitForTimeout(150); done = (await campaign()).nextLevelIndex >= lvl; }
     const c = await campaign();
