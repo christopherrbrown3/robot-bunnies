@@ -55,13 +55,18 @@ export function playNarrationBlob(blob: Blob): Promise<boolean> {
   return playSrc(blobUrl);
 }
 
+/** Ends the clip that is playing (as "not finished") when another one takes over the player. */
+let endCurrent: (() => void) | null = null;
+
 function playSrc(src: string): Promise<boolean> {
   const el = element();
+  endCurrent?.();
   el.muted = false;
   el.src = src;
   return new Promise(resolve => {
     let settled = false;
     const finish = (ok: boolean): void => { if (!settled) { settled = true; resolve(ok); } };
+    endCurrent = () => finish(false);
     el.onended = () => finish(true);
     el.onerror = () => finish(false);
     el.onpause = () => finish(el.ended);
