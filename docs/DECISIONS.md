@@ -140,3 +140,19 @@ Builder's choices, not canon; Zoey may want to change any of them.
 - **Chapters on the story map:** the 23 levels are grouped into five acts for the map's chapter tabs: I The Pink Castle (1–3), II Sky & Gardens (4–7), III Zoo, River & Snow (8–12), IV The King's Secret (13–18), V The Brave Finale (19–23). The grouping follows the existing cutscene beats.
 - **Field discoveries:** every level has one optional signpost with a short spelling-themed activity (spot, echo or rescue). Finishing it gives three flowers and a map stamp; skipping it changes nothing. Most levels also have a spring that launches Lyla over a trail of three flowers.
 - **Narration:** the fixed story lines are spoken by a pre-generated Kokoro voice (Bella) so they sound natural; spelling words still use the parent's recordings first.
+
+## Level formats and story clues — December 2026
+
+The 23 levels were nearly all the same side-scroll with one spelling prompt. Nine levels now play a different mini-game
+(`play.format` in `levels.json`, see `src/game/levelFlow.ts`), then run the same single spelling prompt, so mastery,
+stickers and resume are unchanged:
+
+- `runner` (8, 20): three-lane auto-run with a silly chaser.
+- `seek` (6, 14, 16): painted scenes; find things by beginning sound or letter.
+- `stones` (4, 10): hop clouds in ABC order or river stones counting 1 to 10.
+- `workshop` (11, 17): sort seed packets by first letter; build a robot by matching picture parts to letters.
+
+None shows the level's spelling word, and none has timers, lives or fail states.
+
+Six new cutscenes (levels 4, 6, 10, 15, 18, 21) add a clue trail to the king's secret (his phone runs on flower sparkle and is at 1%)
+and a running joke, Gus the snail. These are PROPOSED additions, not Zoey's; her story and characters are unchanged.
