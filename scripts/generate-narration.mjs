@@ -1,5 +1,5 @@
 // Generates public/audio/narration/*.m4a with Kokoro (Apache-2.0), voice af_bella.
-// Run on macOS (uses afconvert):  npm i --no-save kokoro-js && npm run narration
+// Run on macOS (uses afconvert):  npm run narration   (kokoro-js is a dependency)
 // Only lines that have no clip yet are generated; delete a file to regenerate it.
 import { build } from 'esbuild';
 import { execFileSync } from 'node:child_process';

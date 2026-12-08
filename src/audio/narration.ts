@@ -43,10 +43,22 @@ export function stopNarration(): void {
 export async function playNarration(text: string): Promise<boolean> {
   const clips = await loadManifest();
   const file = clips[narrationKey(text)] ?? clips[narrationKey(text.toLowerCase())];
-  if (!file) return false;
+  return file ? playSrc(BASE + file) : false;
+}
+
+let blobUrl: string | null = null;
+
+/** Play a clip made on this device (src/audio/generatedVoice.ts) through the same unlocked player. */
+export function playNarrationBlob(blob: Blob): Promise<boolean> {
+  if (blobUrl) URL.revokeObjectURL(blobUrl);
+  blobUrl = URL.createObjectURL(blob);
+  return playSrc(blobUrl);
+}
+
+function playSrc(src: string): Promise<boolean> {
   const el = element();
   el.muted = false;
-  el.src = BASE + file;
+  el.src = src;
   return new Promise(resolve => {
     let settled = false;
     const finish = (ok: boolean): void => { if (!settled) { settled = true; resolve(ok); } };
