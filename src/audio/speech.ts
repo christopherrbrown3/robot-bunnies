@@ -8,15 +8,30 @@ export function speechAvailable(): boolean {
 
 let cachedVoice: SpeechSynthesisVoice | null | undefined;
 
+/** Gimmick voices that sound robotic or silly; never pick these. */
+const NOVELTY = /zarvox|trinoids|whisper|bells|boing|bubbles|cellos|albert|bad news|good news|jester|organ|superstar|wobble|deranged|hysterical|junior|ralph|fred|kathy|pipe|grandma|grandpa|rocko|eddy|flo|reed|sandy|shelley/i;
+const PREFERRED = /samantha|ava|allison|susan|karen|nicky|zoe|serena|moira|tessa|female/i;
+
+/** Higher is clearer: installed Premium/Enhanced voices beat Compact ones. */
+function scoreVoice(v: SpeechSynthesisVoice): number {
+  let score = 0;
+  if (v.lang === 'en-US' || v.lang === 'en_US') score += 20;
+  else if (v.lang.toLowerCase().startsWith('en')) score += 8;
+  if (/premium/i.test(v.name)) score += 60;
+  else if (/enhanced|siri/i.test(v.name)) score += 45;
+  else if (/neural|natural|online/i.test(v.name)) score += 40;
+  if (/compact/i.test(v.name)) score -= 10;
+  if (PREFERRED.test(v.name)) score += 10;
+  if (v.localService) score += 5;
+  return score;
+}
+
 function pickVoice(): SpeechSynthesisVoice | null {
   if (cachedVoice !== undefined && cachedVoice !== null) return cachedVoice;
-  const voices = window.speechSynthesis.getVoices();
+  const voices = window.speechSynthesis.getVoices()
+    .filter(v => v.lang.toLowerCase().startsWith('en') && !NOVELTY.test(v.name));
   if (!voices.length) return null;
-  cachedVoice =
-    voices.find(v => v.lang === 'en-US' && v.localService && /samantha|allison|ava|karen|female/i.test(v.name)) ??
-    voices.find(v => v.lang === 'en-US' && v.localService) ??
-    voices.find(v => v.lang === 'en-US') ??
-    voices.find(v => v.lang.startsWith('en')) ?? null;
+  cachedVoice = voices.reduce((best, v) => (scoreVoice(v) > scoreVoice(best) ? v : best));
   return cachedVoice;
 }
 
