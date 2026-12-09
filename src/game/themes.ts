@@ -5,7 +5,7 @@
  * textures are freed, to stay within older iPads' GPU memory.
  */
 import Phaser from 'phaser';
-import { EXTRA_HEIGHT, RES } from './hidpi';
+import { DESIGN_HEIGHT, EXTRA_HEIGHT, RES } from './hidpi';
 import {
   freeThemeProps, lin, makeTexture, noShadow, rad, roundRect, softShadow,
   type PlatformStyle, type PropColors, type PropStyle
@@ -622,11 +622,13 @@ function paintMid(ctx: Ctx, t: Theme): void {
       break;
     }
     case 'forest': {
+      // Leave room above each crown and its shadow inside the mid-layer texture.
+      const crownY = 68;
       for (let i = 0; i < 8; i++) {
         const x = i * 125 + rand() * 30;
         wrap(x, 60, cx => {
-          ctx.fillStyle = lin(ctx, cx - 14, 0, cx + 14, 0, [[0, '#4a3018'], [0.5, '#8a6038'], [1, '#3a240e']]); ctx.fillRect(cx - 12, 40, 24, H);
-          circle(ctx, cx, 40, 56); ctx.fillStyle = rad(ctx, cx, 40, 56, [[0, '#5cb06a'], [1, '#2a6a3a']], cx - 18, 20); ctx.fill();
+          ctx.fillStyle = lin(ctx, cx - 14, 0, cx + 14, 0, [[0, '#4a3018'], [0.5, '#8a6038'], [1, '#3a240e']]); ctx.fillRect(cx - 12, crownY, 24, H - crownY);
+          circle(ctx, cx, crownY, 56); ctx.fillStyle = rad(ctx, cx, crownY, 56, [[0, '#5cb06a'], [1, '#2a6a3a']], cx - 18, crownY - 20); ctx.fill();
         });
       }
       noShadow(ctx);
@@ -1012,9 +1014,12 @@ export class ParallaxLayer {
       scene.add.image(0, centerY, key).setScrollFactor(0).setDepth(depth).setOrigin(0, 0.5);
     this.first = addLayer();
     if (key.startsWith('painted-scenery-')) {
-      const height = 540 + EXTRA_HEIGHT;
+      const height = DESIGN_HEIGHT + EXTRA_HEIGHT;
       const width = Math.max(1040, height * this.first.width / this.first.height);
-      this.first.setDisplaySize(width, width * this.first.height / this.first.width);
+      // The width reserved for panning can make the image taller than the canvas.
+      // Keep the painting's top edge visible and let covered ground run below it.
+      this.first.setOrigin(0, 0).setY(centerY - height / 2)
+        .setDisplaySize(width, width * this.first.height / this.first.width);
       this.pan = width - 960;
     } else {
       this.second = addLayer();

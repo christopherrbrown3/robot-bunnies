@@ -160,9 +160,11 @@ export class WorkshopScene extends FormatScene {
     for (let x = 20; x < 960; x += 320) d.fillPoints([
       new Phaser.Math.Vector2(x, top), new Phaser.Math.Vector2(x + 40, top),
       new Phaser.Math.Vector2(x - 60, bench), new Phaser.Math.Vector2(x - 100, bench)], true);
-    // Hanging vines.
+    // A visible crossbar gives the hanging vines a place to grow from.
+    const vineRail = top + 10;
+    d.lineStyle(5, 0xffffff, 0.55).lineBetween(0, vineRail, 960, vineRail);
     for (const x of [70, 230, 730]) {
-      d.lineStyle(3, 0x4f9a52, 1).lineBetween(x, top, x, top + 36 + (x % 3) * 22);
+      d.lineStyle(3, 0x4f9a52, 1).lineBetween(x, vineRail, x, top + 64 + (x % 3) * 8);
       for (let i = 0; i < 4; i++) d.fillStyle(i % 2 ? 0x62b565 : 0x4f9a52, 1).fillEllipse(x + (i % 2 ? 9 : -9), top + 20 + i * 14, 20, 11);
     }
     // A wooden shelf of little potted plants, behind everything.
@@ -209,9 +211,12 @@ export class WorkshopScene extends FormatScene {
       d.fillStyle([0xffd96b, 0xff8fc0, 0x7fe6d8, 0xf5a65b, 0xa9c8ff][i], 1).fillRoundedRect(x - 18, shelf - 34, 36, 34, 8);
       d.fillStyle(0xffffff, 0.45).fillRoundedRect(x - 12, shelf - 28, 10, 22, 4);
     }
-    // Cables dangling from the top.
-    d.lineStyle(5, 0xffd96b, 0.6).beginPath().moveTo(180, top).lineTo(180, top + 30).lineTo(210, top + 56).lineTo(210, top + 90).strokePath();
-    d.lineStyle(5, 0xff8fc0, 0.6).beginPath().moveTo(520, top).lineTo(520, top + 24).lineTo(496, top + 50).strokePath();
+    // Short cables plugged into the pegboard.
+    const sockets = top + 14;
+    d.fillStyle(0xffd96b, 0.6).fillCircle(180, sockets, 4);
+    d.fillStyle(0xff8fc0, 0.6).fillCircle(520, sockets, 4);
+    d.lineStyle(5, 0xffd96b, 0.6).beginPath().moveTo(180, sockets).lineTo(180, top + 30).lineTo(210, top + 56).lineTo(210, top + 90).strokePath();
+    d.lineStyle(5, 0xff8fc0, 0.6).beginPath().moveTo(520, sockets).lineTo(520, top + 24).lineTo(496, top + 50).strokePath();
     // The workbench.
     d.fillStyle(0x4a3d7a, 1).fillRect(0, floor, 960, COVER_HEIGHT);
     d.fillStyle(0x62529b, 1).fillRect(0, floor, 960, 12);
