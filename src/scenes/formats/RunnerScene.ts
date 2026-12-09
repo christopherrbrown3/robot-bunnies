@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { EXTRA_HEIGHT, RES, setupCamera } from '../../game/hidpi';
+import { EXTRA_HEIGHT, LOGICAL_HEIGHT, RES, setupCamera } from '../../game/hidpi';
 import { makeButton, makePanel, pinToScreen, textStyle, burst } from '../../game/ui';
 import { FormatScene } from '../../game/levelFlow';
 import { ParallaxLayer, THEMES, addGround, ensureThemeArt, preloadIllustration, type ThemeKey } from '../../game/themes';
@@ -93,7 +93,7 @@ export class RunnerScene extends FormatScene {
     this.trackLen = Math.round(this.level.play.length * 1.7);
     this.gateX = this.trackLen;
 
-    this.far = new ParallaxLayer(this, art.far, 270, -50);
+    this.far = new ParallaxLayer(this, art.far, LOGICAL_HEIGHT / 2, -50);
     this.far.set(0);
     if (!painted) this.add.image(0, 180, art.mid).setOrigin(0, 0.5).setScrollFactor(0).setDepth(-40).setAlpha(0.9);
     // Path: three rows of ground tiles, back to front, so the lanes read as a road.
