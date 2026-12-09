@@ -1,16 +1,17 @@
 /** Seek-and-find content for levels 6, 14 and 16. Pure data (no Phaser) so narration generation can read the spoken lines. */
+import type { ItemPicture } from './itemPictures';
 
 export interface SeekItem {
   id: string;
-  /** Emoji drawn as the tappable sprite (or the sign/gear letter for kind 'sign' / 'gear'). */
-  emoji: string;
+  /** Tappable picture for item rounds. */
+  picture?: ItemPicture;
   /** Name spoken when found, e.g. "Moon". */
   name?: string;
   x: number;
   y: number;
   /** True for things the child is meant to find. */
   target: boolean;
-  /** Gears and signs show this letter instead of an emoji. */
+  /** Gears and signs show this letter instead of a picture. */
   letter?: string;
   scale?: number;
 }
@@ -22,8 +23,8 @@ export interface SeekRound {
   items: SeekItem[];
   /** Targets must be tapped in array order (alphabet gears). */
   ordered?: boolean;
-  /** An emoji shown in the clue bubble, e.g. the pear. */
-  clueEmoji?: string;
+  /** A picture shown in the clue bubble, e.g. the pear. */
+  clue?: ItemPicture;
   flowers: number;
   kind: 'items' | 'signs' | 'gears';
 }
@@ -40,8 +41,8 @@ export interface SeekLevel {
 
 export const startsWith = (item: SeekItem): string => `${item.name} starts with ${(item.letter ?? item.name ?? '?')[0].toUpperCase()}!`;
 
-const it = (id: string, emoji: string, name: string, x: number, y: number, target: boolean, scale = 1): SeekItem =>
-  ({ id, emoji, name, x, y, target, scale });
+const it = (id: string, picture: ItemPicture, name: string, x: number, y: number, target: boolean, scale = 1): SeekItem =>
+  ({ id, picture, name, x, y, target, scale });
 
 export const SEEK_LEVELS: SeekLevel[] = [
   {
@@ -54,10 +55,10 @@ export const SEEK_LEVELS: SeekLevel[] = [
         prompt: 'Find three things that start with M. Mmm!',
         foundLine: startsWith,
         items: [
-          it('moon', '🌙', 'Moon', 740, 85, true), it('mushroom', '🍄', 'Mushroom', 180, 305, true),
-          it('mouse', '🐭', 'Mouse', 640, 420, true), it('owl', '🦉', 'Owl', 110, 150, false),
-          it('butterfly', '🦋', 'Butterfly', 450, 240, false), it('frog', '🐸', 'Frog', 860, 295, false),
-          it('flower', '🌷', 'Flower', 380, 470, false)
+          it('moon', 'moon', 'Moon', 740, 85, true), it('mushroom', 'mushroom', 'Mushroom', 180, 305, true),
+          it('mouse', 'mouse', 'Mouse', 640, 420, true), it('owl', 'owl', 'Owl', 110, 150, false),
+          it('butterfly', 'butterfly', 'Butterfly', 450, 240, false), it('frog', 'frog', 'Frog', 860, 295, false),
+          it('flower', 'flower', 'Flower', 380, 470, false)
         ]
       },
       {
@@ -65,10 +66,10 @@ export const SEEK_LEVELS: SeekLevel[] = [
         prompt: 'Now find three things that start with S. Sss!',
         foundLine: startsWith,
         items: [
-          it('star', '⭐', 'Star', 560, 150, true), it('snail', '🐌', 'Snail', 470, 440, true),
-          it('sunflower', '🌻', 'Sunflower', 850, 440, true), it('owl2', '🦉', 'Owl', 110, 150, false),
-          it('rabbit', '🐰', 'Bunny', 330, 360, false), it('bee', '🐝', 'Bee', 260, 230, false),
-          it('moon2', '🌙', 'Moon', 740, 85, false)
+          it('star', 'star', 'Star', 560, 150, true), it('snail', 'snail', 'Snail', 470, 440, true),
+          it('sunflower', 'sunflower', 'Sunflower', 850, 440, true), it('owl2', 'owl', 'Owl', 110, 150, false),
+          it('rabbit', 'bunny', 'Bunny', 330, 360, false), it('bee', 'bee', 'Bee', 260, 230, false),
+          it('moon2', 'moon', 'Moon', 740, 85, false)
         ]
       }
     ]
@@ -79,12 +80,12 @@ export const SEEK_LEVELS: SeekLevel[] = [
     fallback: [0x9bd7f5, 0xa8d878],
     rounds: [
       {
-        kind: 'signs', flowers: 1, clueEmoji: '🍐',
+        kind: 'signs', flowers: 1, clue: 'pear',
         prompt: 'Pear starts with P. Tap the sign with the letter P!',
         foundLine: () => 'That is the P path!',
         items: [
-          { id: 'sign-t', emoji: '', letter: 'T', x: 296, y: 268, target: false, scale: 1 },
-          { id: 'sign-p', emoji: '', letter: 'P', x: 672, y: 268, target: true, scale: 1 }
+          { id: 'sign-t', letter: 'T', x: 296, y: 268, target: false, scale: 1 },
+          { id: 'sign-p', letter: 'P', x: 672, y: 268, target: true, scale: 1 }
         ]
       },
       {
@@ -92,10 +93,10 @@ export const SEEK_LEVELS: SeekLevel[] = [
         prompt: 'Now find three fruits that start with P!',
         foundLine: startsWith,
         items: [
-          it('pear', '🍐', 'Pear', 840, 100, true), it('peach', '🍑', 'Peach', 600, 150, true),
-          it('pineapple', '🍍', 'Pineapple', 480, 440, true), it('apple', '🍎', 'Apple', 130, 105, false),
-          it('cherries', '🍒', 'Cherries', 860, 330, false), it('lemon', '🍋', 'Lemon', 190, 340, false),
-          it('orange', '🍊', 'Orange', 480, 320, false)
+          it('pear', 'pear', 'Pear', 840, 100, true), it('peach', 'peach', 'Peach', 600, 150, true),
+          it('pineapple', 'pineapple', 'Pineapple', 480, 440, true), it('apple', 'apple', 'Apple', 130, 105, false),
+          it('cherries', 'cherries', 'Cherries', 860, 330, false), it('lemon', 'lemon', 'Lemon', 190, 340, false),
+          it('orange', 'orange', 'Orange', 480, 320, false)
         ]
       }
     ]
@@ -111,10 +112,10 @@ export const SEEK_LEVELS: SeekLevel[] = [
         prompt: 'Find the four gear letters in ABC order to start the clock!',
         foundLine: (item, n) => (n >= 4 ? 'The clock is ticking!' : `Gear ${item.letter}! Now find the next letter.`),
         items: [
-          { id: 'g-b', emoji: '', letter: 'B', x: 290, y: 295, target: true },
-          { id: 'g-f', emoji: '', letter: 'F', x: 560, y: 450, target: true },
-          { id: 'g-m', emoji: '', letter: 'M', x: 740, y: 400, target: true },
-          { id: 'g-t', emoji: '', letter: 'T', x: 600, y: 330, target: true }
+          { id: 'g-b', letter: 'B', x: 290, y: 295, target: true },
+          { id: 'g-f', letter: 'F', x: 560, y: 450, target: true },
+          { id: 'g-m', letter: 'M', x: 740, y: 400, target: true },
+          { id: 'g-t', letter: 'T', x: 600, y: 330, target: true }
         ]
       }
     ]

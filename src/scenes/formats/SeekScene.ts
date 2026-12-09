@@ -2,7 +2,7 @@
 import Phaser from 'phaser';
 import { EXTRA_HEIGHT, LOGICAL_HEIGHT, setupCamera } from '../../game/hidpi';
 import { circle, makeTexture } from '../../game/art';
-import { burst, makeBubble, makeButton, textStyle } from '../../game/ui';
+import { burst, makeBubble, makeButton, makeItemPicture, textStyle } from '../../game/ui';
 import { plusOne } from '../../game/juice';
 import { FormatScene } from '../../game/levelFlow';
 import { SEEK_COMMON, SEEK_LEVELS, seekPrompt, type SeekItem, type SeekLevel, type SeekRound } from '../../game/seekData';
@@ -112,7 +112,6 @@ export class SeekScene extends FormatScene {
     attempted.add(key);
     this.load.image(key, `${import.meta.env.BASE_URL}art/seek/${key.replace('seek-', '')}.jpg`);
     this.load.once(Phaser.Loader.Events.COMPLETE, show);
-    this.load.start();
   }
 
   private say(text: string): Promise<boolean> {
@@ -132,11 +131,15 @@ export class SeekScene extends FormatScene {
     this.found = 0; this.misses = 0; this.focus = -1; this.ring?.destroy(); this.ring = undefined;
     this.bubble?.destroy();
     const text = seekPrompt(this.level.id, this.roundIndex);
-    const bubble = makeBubble(this, 480, this.top + 6, r.clueEmoji ? `${r.clueEmoji}  ${text}` : text, 600, false).setDepth(9);
+    // Leave the moon at the top right uncovered even on shorter screens.
+    const meadow = this.cfg.levelId === 6;
+    const bubble = makeBubble(this, meadow ? 430 : 480, this.top + 6, text, meadow ? 530 : 600, false, r.clue ? 48 : 0).setDepth(9);
+    if (r.clue) bubble.add(makeItemPicture(this, r.clue, -262, 0, 40, 24));
     this.root.add(bubble);
     this.bubble = bubble;
     this.buildPips(r.items.filter(i => i.target).length);
     this.spots = r.items.map((item, i) => this.makeSpot(item, i));
+    this.load.start();
     this.busy = false;
     this.sayPrompt();
   }
@@ -156,7 +159,7 @@ export class SeekScene extends FormatScene {
     const glow = this.add.circle(0, 0, 40, 0xffffff, kind === 'signs' ? 0 : 0.3);
     const parts: Phaser.GameObjects.GameObject[] = [glow];
     if (kind === 'items') {
-      parts.push(this.add.text(0, 2, item.emoji, textStyle(56, '#ffffff', false)).setOrigin(0.5));
+      if (item.picture) parts.push(makeItemPicture(this, item.picture, 0, 2, 76, 56));
     } else if (kind === 'signs') {
       glow.setFillStyle(0xffffff, 0);
       parts.push(this.add.text(0, 0, item.letter ?? '', textStyle(60, '#4a2a10', true, { stroke: '#f6dba8', strokeThickness: 4 })).setOrigin(0.5));

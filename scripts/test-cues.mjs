@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { build } from 'esbuild';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -13,6 +13,7 @@ try {
   await build({
     stdin: {
       contents: `export { NARRATION } from './src/audio/narrationLines';
+export { ITEM_EMOJI } from './src/game/itemPictures';
 export { SEEK_LEVELS } from './src/game/seekData';
 export { SeekScene } from './src/scenes/formats/SeekScene';
 export { KITS, STEPS } from './src/scenes/formats/StonesScene';
@@ -39,7 +40,7 @@ export { FLAVORS } from './src/scenes/formats/RunnerScene';`,
 } finally {
   rmSync(temp, { recursive: true, force: true });
 }
-const { NARRATION, SEEK_LEVELS, SeekScene, KITS, STEPS, POTS, ROBOT, FLAVORS } = formats;
+const { NARRATION, ITEM_EMOJI, SEEK_LEVELS, SeekScene, KITS, STEPS, POTS, ROBOT, FLAVORS } = formats;
 
 // Reviewed picture names, including familiar names for the bunny face and tulip.
 const pictureNames = new Map(Object.entries({
@@ -50,9 +51,17 @@ const pictureNames = new Map(Object.entries({
   '🥁': 'Drum', '🪁': 'Kite', '🦓': 'Zebra', '☂️': 'Umbrella', '🐧': 'Penguin'
 }));
 
+function checkPicture(picture, name) {
+  assert.ok(picture, `Missing painted picture for ${name}`);
+  assert.equal(picture, name.toLowerCase(), `Painted picture for ${name}`);
+  assert.equal(pictureNames.get(ITEM_EMOJI[picture]), name, `Fallback emoji for ${name}`);
+  const file = statSync(new URL(`../public/art/items/${picture}.png`, import.meta.url));
+  assert.ok(file.isFile() && file.size > 0 && file.size < 40_000, `PNG for ${name}`);
+}
+
 for (const layout of [POTS, ROBOT]) {
   for (const item of layout.items) {
-    assert.equal(item.name, pictureNames.get(item.emoji), `Workshop ${item.emoji}`);
+    checkPicture(item.picture, item.name);
     const letter = item.name[0];
     assert.equal(item.letter, letter, `Workshop destination for ${item.name}`);
     assert.equal(NARRATION[item.say], `${item.name} starts with ${letter}.`);
@@ -89,14 +98,14 @@ for (const level of SEEK_LEVELS) {
       const letter = prompt.match(/start with ([A-Z])\b/)?.[1];
       assert.ok(letter, prompt);
       for (const item of round.items) {
-        assert.ok(pictureNames.has(item.emoji), `Unknown Seek picture ${item.emoji}`);
-        assert.equal(item.name, pictureNames.get(item.emoji), item.id);
+        checkPicture(item.picture, item.name);
         assert.equal(item.target, item.name.startsWith(letter), item.id);
       }
       expectedLine = item => `${item.name} starts with ${letter}!`;
     } else if (round.kind === 'signs') {
       const [, name, letter] = prompt.match(/^(\w+) starts with ([A-Z])\./) ?? [];
-      assert.equal(name, pictureNames.get(round.clueEmoji));
+      assert.ok(name, prompt);
+      checkPicture(round.clue, name);
       assert.equal(letter, name[0]);
       assert.deepEqual(targets.map(item => item.letter), [letter]);
       for (const item of round.items) assert.equal(item.target, item.letter === letter, item.id);
