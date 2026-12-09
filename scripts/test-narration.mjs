@@ -13,13 +13,13 @@ try {
   await build({
     stdin: {
       contents: `export { CUTSCENES } from './src/game/cutscenes';
-export { NARRATION, LEVEL_LINES } from './src/audio/narrationLines';
+export { NARRATION, LEVEL_LINES, spellingNarration } from './src/audio/narrationLines';
 export { narrationKey } from './src/audio/narrationKey';`,
       resolveDir: process.cwd(), loader: 'ts'
     },
     bundle: true, format: 'esm', platform: 'node', outfile: out, logLevel: 'error'
   });
-  const { CUTSCENES, NARRATION, LEVEL_LINES, narrationKey } = await import(pathToFileURL(out).href);
+  const { CUTSCENES, NARRATION, LEVEL_LINES, narrationKey, spellingNarration } = await import(pathToFileURL(out).href);
   const manifest = JSON.parse(readFileSync(join(DIR, 'manifest.json'), 'utf8'));
   const lines = [...Object.values(CUTSCENES).flatMap(c => c.panels.map(p => p.caption)), ...Object.values(NARRATION), ...LEVEL_LINES];
 
@@ -30,11 +30,13 @@ export { narrationKey } from './src/audio/narrationKey';`,
   }
   const words = readFileSync('scripts/word-list.txt', 'utf8').split('\n').map(w => w.trim().toLowerCase()).filter(w => w && !w.startsWith('#'));
   for (const w of words) {
-    const key = narrationKey(`${w}.`);
-    const file = manifest[key];
-    assert.equal(file, `w-${key}.m4a`, `wrong word clip for: ${w}`);
-    assert.ok(file && existsSync(join(DIR, file)), `no word clip for: ${w}`);
+    const file = manifest[narrationKey(`${w}.`)];
+    assert.equal(file, spellingNarration(w).file, `outdated word clip for: ${w}`);
+    assert.ok(existsSync(join(DIR, file)) && statSync(join(DIR, file)).size > 1000, `missing or empty word clip for: ${w}`);
   }
+  const who = spellingNarration('who');
+  assert.match(who.text, /Who\?.*\bwho\b/i, 'the who prompt needs a spoken example');
+  assert.notEqual(who.file, `w-${who.key}.m4a`, 'the who prompt needs a fresh cache URL');
   assert.equal(new Set(Object.values(manifest)).size, Object.keys(manifest).length, 'manifest has duplicate files');
   const byKey = new Map();
   for (const line of [...lines, ...words.map(word => `${word}.`)]) {
