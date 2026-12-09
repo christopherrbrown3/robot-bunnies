@@ -15,6 +15,7 @@
       "length": 5200,
       "obstacles": 4,
       "platforms": 1,
+      "springAt": 4285,
       "hazards": [
         {
           "type": "tiger",
@@ -49,6 +50,7 @@
       "length": 5600,
       "obstacles": 5,
       "platforms": 4,
+      "driftingPlatforms": [0, 2],
       "hazards": [],
       "beads": 0,
       "targets": 0,
@@ -78,6 +80,7 @@
       "length": 6000,
       "obstacles": 5,
       "platforms": 2,
+      "sparkleTrail": 0,
       "hazards": [],
       "beads": 0,
       "targets": 0,
@@ -137,6 +140,7 @@
       "length": 6400,
       "obstacles": 5,
       "platforms": 3,
+      "springAt": 3090,
       "hazards": [],
       "beads": 6,
       "targets": 0,
@@ -195,6 +199,7 @@
       "length": 6800,
       "obstacles": 7,
       "platforms": 4,
+      "driftingPlatforms": [0, 2],
       "hazards": [],
       "beads": 0,
       "targets": 0,
@@ -262,6 +267,7 @@
       "length": 7200,
       "obstacles": 6,
       "platforms": 1,
+      "sparkleTrail": 5,
       "hazards": [
         {
           "type": "monkey",
@@ -362,6 +368,7 @@
       "length": 7400,
       "obstacles": 7,
       "platforms": 4,
+      "springAt": 1250,
       "hazards": [],
       "beads": 4,
       "targets": 0,
@@ -391,6 +398,7 @@
       "length": 7400,
       "obstacles": 6,
       "platforms": 2,
+      "driftingPlatforms": [0, 1],
       "hazards": [
         {
           "type": "hand",
@@ -460,6 +468,7 @@
       "length": 7800,
       "obstacles": 8,
       "platforms": 4,
+      "sparkleTrail": 3,
       "hazards": [],
       "beads": 0,
       "targets": 0,
@@ -557,6 +566,7 @@
       "length": 8000,
       "obstacles": 10,
       "platforms": 4,
+      "springAt": 640,
       "hazards": [],
       "beads": 3,
       "targets": 0,
@@ -587,6 +597,7 @@
       "length": 8000,
       "obstacles": 9,
       "platforms": 5,
+      "driftingPlatforms": [0, 3],
       "hazards": [],
       "beads": 0,
       "targets": 2,
@@ -656,6 +667,7 @@
       "length": 8200,
       "obstacles": 10,
       "platforms": 1,
+      "sparkleTrail": 0,
       "hazards": [
         {
           "type": "hand",
@@ -695,6 +707,7 @@
       "length": 8400,
       "obstacles": 11,
       "platforms": 0,
+      "springAt": 7630,
       "hazards": [
         {
           "type": "monkey",
@@ -733,6 +746,7 @@
       "length": 4600,
       "obstacles": 4,
       "platforms": 2,
+      "driftingPlatforms": [0, 1],
       "hazards": [],
       "beads": 0,
       "targets": 0,

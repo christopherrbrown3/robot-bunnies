@@ -156,3 +156,11 @@ None shows the level's spelling word, and none has timers, lives or fail states.
 
 Six new cutscenes (levels 4, 6, 10, 15, 18, 21) add a clue trail to the king's secret (his phone runs on flower sparkle and is at 1%)
 and a running joke, Gus the snail. These are PROPOSED additions, not Zoey's; her story and characters are unchanged.
+
+## Optional platformer mechanics
+
+Each side-scrolling level uses one optional field in `levels.json`. The existing route, spelling prompt, portal and checkpoints still work if Lyla skips the bonus.
+
+- `play.springAt` is the mushroom's horizontal position in world pixels (levels 1, 5, 12, 18 and 22). Running onto it launches Lyla through three bonus flowers. These mushrooms replace the earlier automatically placed discovery springs and keep their saved flower IDs.
+- `play.driftingPlatforms` lists zero-based indexes into the generated platforms (levels 2, 7, 13, 19 and 23). These platforms become clouds that glide gently left and right. Lyla can jump onto them from below or keep running underneath. With reduced motion enabled, the clouds stay centered beneath their flowers.
+- `play.sparkleTrail` is the zero-based index of the generated obstacle with a shortcut (levels 3, 9, 15 and 21). Each of the three nearby sparkles counts as a flower. Pick up all three to open a walk-through arch, or jump over the obstacle as usual. Collected sparkles and opened shortcuts are restored from the level save.

@@ -22,6 +22,12 @@ export interface LevelPlay {
   length: number;
   obstacles: number;
   platforms: number;
+  /** Horizontal center of an automatic mushroom bounce, in world pixels. */
+  springAt?: number;
+  /** Zero-based indexes of generated platforms that drift as clouds. */
+  driftingPlatforms?: number[];
+  /** Zero-based index of the obstacle that three nearby sparkles open. */
+  sparkleTrail?: number;
   hazards: Array<{ type: HazardType; at: number }>;
   beads: number;
   /** Tappable bow-practice targets (after the bow is found). */
