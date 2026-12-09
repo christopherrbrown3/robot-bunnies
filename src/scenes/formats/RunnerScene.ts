@@ -25,7 +25,7 @@ interface Flavor {
   line: string;
 }
 
-const FLAVORS: Partial<Record<ThemeKey, Flavor>> = {
+export const FLAVORS: Partial<Record<ThemeKey, Flavor>> = {
   zoo: { chaser: 'monkey', obstacles: ['🍌', '🧺', '🎈', '🥥'], chaserLine: 'Ooh ooh!', line: NARRATION.runnerZoo },
   castle: { chaser: 'tiger', obstacles: ['🛡️', '👑', '🪑', '🏺'], chaserLine: 'Grrr... hehe!', line: NARRATION.runnerCastle }
 };

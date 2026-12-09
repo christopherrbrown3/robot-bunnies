@@ -141,5 +141,4 @@ export const SEEK_LINES: Record<string, string> = (() => {
   return out;
 })();
 
-export const seekLine = (levelId: number, round: number, item: number): string => SEEK_LINES[`seek${levelId}r${round}i${item}`];
 export const seekPrompt = (levelId: number, round: number): string => SEEK_LINES[`seek${levelId}p${round}`];

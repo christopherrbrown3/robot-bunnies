@@ -34,14 +34,16 @@ export function unlockNarration(): void {
 }
 
 export function stopNarration(): void {
+  endCurrent?.();
   if (player) {
     try { player.pause(); } catch { /* ignore */ }
   }
 }
 
 /** Resolves true when a clip existed and played to the end, false so the caller can fall back. */
-export async function playNarration(text: string): Promise<boolean> {
+export async function playNarration(text: string, isCurrent: () => boolean): Promise<boolean> {
   const clips = await loadManifest();
+  if (!isCurrent()) return false;
   const file = clips[narrationKey(text)] ?? clips[narrationKey(text.toLowerCase())];
   return file ? playSrc(BASE + file) : false;
 }
@@ -65,11 +67,16 @@ function playSrc(src: string): Promise<boolean> {
   el.src = src;
   return new Promise(resolve => {
     let settled = false;
-    const finish = (ok: boolean): void => { if (!settled) { settled = true; resolve(ok); } };
+    const finish = (ok: boolean): void => {
+      if (settled) return;
+      settled = true;
+      endCurrent = null;
+      resolve(ok);
+    };
     endCurrent = () => finish(false);
     el.onended = () => finish(true);
     el.onerror = () => finish(false);
-    el.onpause = () => finish(el.ended);
+    el.onpause = () => { if (el.paused) finish(el.ended); };
     try {
       const attempt = el.play();
       if (attempt) attempt.catch(() => finish(false));

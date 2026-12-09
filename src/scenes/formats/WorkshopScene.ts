@@ -18,7 +18,7 @@ interface Layout { kind: 'pots' | 'robot'; title: string; intro: string; done: s
 const it = (say: keyof typeof NARRATION, emoji: string, name: string): Item => ({ say, emoji, name, letter: name[0].toUpperCase() });
 
 /** Level 11: sort seed packets into flowerpots by their first letter. Words avoid the spelling lists. */
-const POTS: Layout = {
+export const POTS: Layout = {
   kind: 'pots',
   title: 'Plant the seeds!',
   intro: NARRATION.seedsIntro,
@@ -35,7 +35,7 @@ const POTS: Layout = {
 };
 
 /** Level 17: match picture parts to their letters to build a robot. */
-const ROBOT: Layout = {
+export const ROBOT: Layout = {
   kind: 'robot',
   title: 'Build the robot!',
   intro: NARRATION.robotIntro,
@@ -128,7 +128,9 @@ export class WorkshopScene extends FormatScene {
     this.input.on('pointerup', (p: Phaser.Input.Pointer) => this.onUp(p));
     this.input.on('gameout', () => this.cancelHold());
     this.cameras.main.fadeIn(300);
-    this.time.delayedCall(450, () => this.say(this.layout.intro));
+    this.time.delayedCall(450, () => {
+      if (this.state === 'playing' && !this.pieces.some(piece => piece.placed)) this.say(this.layout.intro);
+    });
   }
 
   // ------------------------------------------------------------ scenery
@@ -421,7 +423,7 @@ export class WorkshopScene extends FormatScene {
     if (spot.count >= spot.slot.cap) this.nav.remove(spot.focus);
     const quick = instant || prefersReducedMotion();
     play(this.layout.kind === 'robot' ? 'pop' : 'tile');
-    if (!instant) void this.sayLine(NARRATION[piece.item.say]);
+    const cue = instant ? undefined : this.sayLine(NARRATION[piece.item.say]);
     piece.ring.setVisible(false);
     piece.c.setScale(1).setAngle(0).setDepth(20);
     const done = (): void => { if (this.layout.kind === 'robot') this.snapRobotPart(piece, spot, quick); else this.growFlower(piece, spot, n, quick); };
@@ -431,7 +433,7 @@ export class WorkshopScene extends FormatScene {
     if (quick) { piece.c.setPosition(to.x, to.y); done(); }
     else this.tweens.add({ targets: piece.c, x: to.x, y: to.y, duration: 240, ease: 'Cubic.easeOut', onComplete: done });
     if (!instant) this.cheer();
-    this.afterPlace(spot, instant);
+    this.afterPlace(spot, cue);
   }
 
   /** Piece becomes the robot part, with a little pop. */
@@ -478,7 +480,7 @@ export class WorkshopScene extends FormatScene {
     this.time.delayedCall(300, () => { burst(this, fx, top, 8, 'sparkle-gold', 60); plusOne(this, fx, top - 30, '🌸'); });
   }
 
-  private afterPlace(spot: Spot, instant: boolean): void {
+  private afterPlace(spot: Spot, cue?: Promise<void>): void {
     const placed = this.pieces.filter(p => p.placed).length;
     if (this.layout.kind === 'pots') {
       if (spot.count >= spot.slot.cap) this.addFlowers(1);
@@ -487,7 +489,12 @@ export class WorkshopScene extends FormatScene {
     }
     if (placed < this.pieces.length) return;
     if (this.layout.kind === 'robot') this.addFlowers(2);
-    if (!instant) this.time.delayedCall(900, () => this.celebrate());
+    if (cue) {
+      const layout = this.layout;
+      this.time.delayedCall(900, () => {
+        void cue.then(() => { if (this.sys.isActive() && this.layout === layout) this.celebrate(); });
+      });
+    }
   }
 
   // ------------------------------------------------------------ finish

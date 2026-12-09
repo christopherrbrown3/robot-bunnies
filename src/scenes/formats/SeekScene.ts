@@ -5,9 +5,9 @@ import { circle, makeTexture } from '../../game/art';
 import { burst, makeBubble, makeButton, textStyle } from '../../game/ui';
 import { plusOne } from '../../game/juice';
 import { FormatScene } from '../../game/levelFlow';
-import { SEEK_COMMON, SEEK_LEVELS, seekLine, seekPrompt, type SeekItem, type SeekLevel, type SeekRound } from '../../game/seekData';
+import { SEEK_COMMON, SEEK_LEVELS, seekPrompt, type SeekItem, type SeekLevel, type SeekRound } from '../../game/seekData';
 import { loadPrefs, prefersReducedMotion } from '../../audio/prefs';
-import { speak, stopSpeech } from '../../audio/speech';
+import { speak } from '../../audio/speech';
 
 /** One load attempt per painted background per session; failures keep the procedural backdrop. */
 const attempted = new Set<string>();
@@ -237,8 +237,7 @@ export class SeekScene extends FormatScene {
     const total = this.pips.length;
     const complete = this.found >= total;
     this.busy = true;
-    const r = this.round;
-    const line = r.foundLine ? seekLine(this.level.id, this.roundIndex, this.found - 1) : '';
+    const line = this.round.foundLine?.(spot.item, this.found);
     void (async () => {
       await Promise.all([line ? this.say(line) : Promise.resolve(false), this.wait(1100)]);
       if (!this.sys.isActive() || this.state !== 'playing') return;
@@ -314,7 +313,6 @@ export class SeekScene extends FormatScene {
   debugSolve(): void {
     if (this.state !== 'playing') return;
     this.busy = true;
-    stopSpeech();
     this.addFlowers(this.cfg.rounds.reduce((n, r) => n + r.flowers, 0) - this.awarded);
     void this.finishWithSpelling();
   }
