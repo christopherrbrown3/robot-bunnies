@@ -1,15 +1,10 @@
 import { freeIntervals, GROUND_Y, type Collectible, type LevelLayout } from './levelPlan';
 
-export const SPRING_LIFT = 850;
+export const SPRING_LIFT = 900;
 export const RUN_SPEED = 215;
 export const GRAVITY = 1500;
 
 type Span = [number, number];
-
-interface Placement {
-  signX: number | null;
-  springX: number | null;
-}
 
 /** Fit the entire object in open ground, preferring a position near the chosen story beat. */
 function fit(open: Span[], before: number, after: number, preferred: number): number | null {
@@ -23,8 +18,8 @@ function fit(open: Span[], before: number, after: number, preferred: number): nu
   return best;
 }
 
-/** Read-only overlay on the original layout. Reserve the spring's full flight and landing. */
-export function placeDiscoveries(level: LevelLayout, christmas: boolean): Placement {
+/** Place the sign without moving any original level objects. */
+export function placeFieldSign(level: LevelLayout, christmas: boolean): number | null {
   const blocked: Span[] = [
     [level.trigger.x - 300, level.trigger.x + 320],
     ...level.hazards.map(({ x }): Span => [x - 620, x + 300]),
@@ -37,14 +32,7 @@ export function placeDiscoveries(level: LevelLayout, christmas: boolean): Placem
   if (level.arenaX !== null) blocked.push([level.arenaX - 260, level.length]);
   if (level.paintDoorX !== null) blocked.push([level.paintDoorX - 280, level.paintDoorX + 300]);
   if (christmas) blocked.push([420, 825], [level.portalX - 520, level.portalX]);
-  const open = () => freeIntervals(345, level.portalX - 220, blocked, 0);
-  const signX = fit(open(), 98, 98, Math.round(level.length * 0.38));
-  if (signX !== null) blocked.push([signX - 150, signX + 150]);
-  // Ordinary flowers remain reachable on their original routes.
-  for (const { x } of level.flowers) blocked.push([x - 20, x + 20]);
-  const flight = Math.ceil(RUN_SPEED * 2 * SPRING_LIFT / GRAVITY);
-  const springX = fit(open(), 45, flight + 68, Math.round(level.length * 0.64));
-  return { signX, springX };
+  return fit(freeIntervals(345, level.portalX - 220, blocked, 0), 98, 98, Math.round(level.length * 0.38));
 }
 
 export function springFlowers(x: number): Collectible[] {

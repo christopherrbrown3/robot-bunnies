@@ -13,13 +13,13 @@
 import Phaser from 'phaser';
 import levelsJson from '../content/levels.json';
 import type { LevelOutline } from '../content/types';
-import { buildLayout, GROUND_Y, LYLA_START_X, type Collectible, type Hazard, type LevelLayout } from '../game/levelPlan';
+import { buildLayout, GROUND_Y, LYLA_START_X, PLATFORM_DRIFT, sparklesBefore, type Collectible, type Hazard, type LevelLayout, type Obstacle } from '../game/levelPlan';
 import { ParallaxLayer, THEMES, addGround, ensureThemeArt, preloadIllustration, type Ambient, type Theme } from '../game/themes';
 import { BUNNY_HEADROOM, PAINT_DOOR_PAD, blockTexture, gateTexture, platformTexture } from '../game/art';
 import { DISCOVERIES } from '../game/discoveryContent';
 import { readDiscoveryStamps, recordDiscoveryStamp } from '../game/discoveries';
 import { openFieldPanel, type FieldPanel } from '../game/discoveryPanel';
-import { GRAVITY, RUN_SPEED, SPRING_LIFT, placeDiscoveries, springFlowers } from '../game/discoveryPlacement';
+import { GRAVITY, RUN_SPEED, SPRING_LIFT, placeFieldSign, springFlowers } from '../game/discoveryPlacement';
 import { ELF_KEYS } from '../game/christmasArt';
 import { burst, makeBubble, makeButton, makePanel, pinToScreen, textStyle } from '../game/ui';
 import { COVER_HEIGHT, EXTRA_HEIGHT, LOGICAL_HEIGHT, setupCamera } from '../game/hidpi';
@@ -71,6 +71,12 @@ interface HazardRuntime {
   bumps: number;
 }
 
+interface Shortcut {
+  obstacle: Phaser.Physics.Arcade.Image;
+  label: Phaser.GameObjects.Text;
+  sparkles: Collectible[];
+}
+
 export class GameScene extends Phaser.Scene {
   private levelIndex = 0;
   private level!: LevelOutline;
@@ -94,6 +100,8 @@ export class GameScene extends Phaser.Scene {
   private lastDustAt = 0;
   private obstacleGroup!: Phaser.Physics.Arcade.StaticGroup;
   private platformGroup!: Phaser.Physics.Arcade.StaticGroup;
+  private driftingPlatforms: Phaser.Physics.Arcade.Image[] = [];
+  private shortcut?: Shortcut;
 
   private flowers: Array<{ data: Collectible; img: Phaser.GameObjects.Image }> = [];
   private beads: Array<{ data: Collectible; img: Phaser.GameObjects.Image; picked: boolean }> = [];
@@ -141,6 +149,7 @@ export class GameScene extends Phaser.Scene {
 
   init(): void {
     this.flowers = []; this.beads = []; this.checkpoints = []; this.hazards = [];
+    this.driftingPlatforms = []; this.shortcut = undefined;
     this.triggerParts = []; this.bossStars = []; this.elves = []; this.giftLid = undefined;
     this.collected = new Set(); this.flags = new Set(); this.bumpCounts = new Map(); this.tipsShown = new Set();
     this.small = false; this.autoJumpFor = null; this.overlay = undefined; this.dangerBubble = undefined;
@@ -244,32 +253,44 @@ export class GameScene extends Phaser.Scene {
 
   private buildWorld(): void {
     const L = this.layout;
+    const { scene, springAt, driftingPlatforms, sparkleTrail } = this.level.play;
     const checkpointX = this.progress.checkpointX ?? 0;
 
     this.obstacleGroup = this.physics.add.staticGroup();
-    for (const o of L.obstacles) {
-      const key = blockTexture(this, this.level.play.scene, o.w, o.h, this.theme.prop.style, this.theme.prop.colors);
+    for (const [i, o] of L.obstacles.entries()) {
+      const key = blockTexture(this, scene, o.w, o.h, this.theme.prop.style, this.theme.prop.colors);
       const img = this.obstacleGroup.create(o.x + o.w / 2, GROUND_Y - o.h / 2, key) as Phaser.Physics.Arcade.Image;
       img.setDepth(10).setData('id', o.id);
       img.refreshBody();
+      if (i === sparkleTrail) this.buildShortcut(o, img);
     }
 
     this.platformGroup = this.physics.add.staticGroup();
-    for (const p of L.platforms) {
-      const key = platformTexture(this, this.level.play.scene, p.w, this.theme.platform.style, this.theme.platform.colors);
-      const img = this.platformGroup.create(p.x + p.w / 2, p.y + 15, key) as Phaser.Physics.Arcade.Image;
+    for (const [i, p] of L.platforms.entries()) {
+      const cloud = driftingPlatforms?.includes(i);
+      const drifts = cloud && !prefersReducedMotion();
+      const key = platformTexture(this, scene, p.w, cloud ? 'cloud' : this.theme.platform.style, this.theme.platform.colors);
+      const x = p.x + p.w / 2, y = p.y + 15;
+      const img = drifts
+        ? this.physics.add.image(x - PLATFORM_DRIFT, y, key).setImmovable(true)
+        : this.platformGroup.create(x, y, key) as Phaser.Physics.Arcade.Image;
       img.setDepth(9);
-      img.refreshBody();
-      const body = img.body as Phaser.Physics.Arcade.StaticBody;
+      const body = img.body!;
       body.checkCollision.down = false;
       body.checkCollision.left = false;
       body.checkCollision.right = false;
+      if (drifts) {
+        // Arcade Physics follows the tweened deck and carries Lyla when she lands on it.
+        (body as Phaser.Physics.Arcade.Body).setAllowGravity(false).setDirectControl(true);
+        this.driftingPlatforms.push(img);
+        this.tweens.add({ targets: img, x: x + PLATFORM_DRIFT, duration: 1700, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+      } else img.refreshBody();
     }
 
-    const { signX, springX } = placeDiscoveries(L, this.level.play.scene === 'christmas');
+    const signX = placeFieldSign(L, scene === 'christmas');
     if (signX !== null && DISCOVERIES[this.level.id]) this.buildFieldSign(signX);
-    if (springX !== null) this.buildSpring(springX);
-    const flowers = springX === null ? L.flowers : [...L.flowers, ...springFlowers(springX)];
+    if (springAt !== undefined) this.buildSpring(springAt);
+    const flowers = springAt === undefined ? L.flowers : [...L.flowers, ...springFlowers(springAt)];
     const flowerKeys = ['flower', 'flower-b', 'flower-c'];
     flowers.forEach((f, i) => {
       if (this.collected.has(f.id)) return;
@@ -390,14 +411,14 @@ export class GameScene extends Phaser.Scene {
   }
 
   private buildSpring(x: number): void {
-    const coil = this.add.graphics();
-    coil.fillStyle(0x674d56).fillRoundedRect(-37, -6, 74, 8, 4);
-    coil.lineStyle(5, 0x79496b);
-    coil.beginPath().moveTo(-18, -6).lineTo(18, -12).lineTo(-17, -17).lineTo(17, -22).strokePath();
-    coil.fillStyle(0x34785a).fillEllipse(0, -24, 78, 18);
-    coil.fillStyle(0x85cd85).fillEllipse(0, -28, 78, 16);
-    coil.lineStyle(3, 0x245a46).beginPath().moveTo(-9, -26).lineTo(0, -31).lineTo(9, -26).strokePath();
-    this.spring = this.add.container(x, GROUND_Y, [coil]).setDepth(13);
+    const mushroom = this.add.graphics();
+    mushroom.fillStyle(0x583551).fillEllipse(0, -2, 76, 8);
+    mushroom.fillStyle(0xf9d6a4).fillRoundedRect(-13, -32, 26, 32, 10);
+    mushroom.fillStyle(0x923458).fillEllipse(0, -23, 86, 28);
+    mushroom.fillStyle(0xee577a).fillEllipse(0, -31, 84, 31);
+    mushroom.fillStyle(0xffebd6).fillEllipse(-25, -29, 10, 7).fillEllipse(24, -29, 10, 7);
+    mushroom.lineStyle(4, 0xfff3ce).beginPath().moveTo(-10, -30).lineTo(0, -39).lineTo(10, -30).strokePath();
+    this.spring = this.add.container(x, GROUND_Y, [mushroom]).setDepth(13);
   }
 
   private launchSpring(onGround: boolean): void {
@@ -411,6 +432,40 @@ export class GameScene extends Phaser.Scene {
     if (!prefersReducedMotion()) {
       this.tweens.add({ targets: pad, scaleY: 0.55, duration: 75, yoyo: true, ease: 'Quad.easeOut' });
       burst(this, pad.x, pad.y - 30, 5, 'sparkle-gold');
+    }
+  }
+
+  private buildShortcut(o: Obstacle, obstacle: Phaser.Physics.Arcade.Image): void {
+    const x = obstacle.x, radius = o.w / 2 + 9;
+    const y = GROUND_Y - Math.max(64, o.h);
+    const arch = this.add.graphics().setDepth(9.5);
+    for (const [width, color] of [[14, 0x654577], [6, 0xffd77a]]) {
+      arch.lineStyle(width, color).beginPath()
+        .moveTo(x - radius, GROUND_Y).lineTo(x - radius, y)
+        .arc(x, y, radius, Math.PI, 2 * Math.PI)
+        .lineTo(x + radius, GROUND_Y).strokePath();
+    }
+    const label = this.add.text(x, GROUND_Y - o.h - 120, 'Sparkle shortcut',
+      textStyle(19, '#59356f', true, { stroke: '#fff4db', strokeThickness: 5 })).setOrigin(0.5).setDepth(14);
+    const sparkles = sparklesBefore(o);
+    this.shortcut = { obstacle, label, sparkles };
+    for (const data of sparkles) {
+      if (this.collected.has(data.id)) continue;
+      const img = this.add.image(data.x, data.y, 'sparkle-gold').setScale(1.8).setDepth(13);
+      this.flowers.push({ data, img });
+    }
+    this.openShortcutIfReady(false);
+  }
+
+  private openShortcutIfReady(celebrate: boolean): void {
+    const gate = this.shortcut;
+    if (!gate?.obstacle.active || !gate.sparkles.every(s => this.collected.has(s.id))) return;
+    gate.obstacle.disableBody(true, true);
+    gate.label.setText('Shortcut open!');
+    if (celebrate) {
+      play('checkpoint');
+      if (!prefersReducedMotion()) burst(this, gate.label.x, gate.label.y + 25, 8, 'sparkle-gold');
+      this.saveProgress(null);
     }
   }
 
@@ -661,6 +716,7 @@ export class GameScene extends Phaser.Scene {
     this.physics.add.collider(this.lyla, this.groundZone);
     this.physics.add.collider(this.lyla, this.obstacleGroup);
     this.physics.add.collider(this.lyla, this.platformGroup);
+    if (this.driftingPlatforms.length) this.physics.add.collider(this.lyla, this.driftingPlatforms);
 
     this.dangerRing = this.add.circle(startX, GROUND_Y - 50, 70).setStrokeStyle(5, 0xff4fa8, 0.9).setDepth(17).setVisible(false);
     this.tweens.add({ targets: this.dangerRing, scale: { from: 0.85, to: 1.15 }, alpha: { from: 1, to: 0.5 }, duration: 420, yoyo: true, repeat: -1 });
@@ -865,6 +921,7 @@ export class GameScene extends Phaser.Scene {
     }
 
     this.updateCollectibles();
+    this.openShortcutIfReady(true);
     this.updateBeads(body, onGround);
     this.updateCheckpoints();
     this.updateHazards(time);

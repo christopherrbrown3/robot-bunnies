@@ -12,6 +12,7 @@ import type { HazardType, LevelOutline, TriggerKind } from '../content/types';
 
 export const GROUND_Y = 470;
 export const LYLA_START_X = 170;
+export const PLATFORM_DRIFT = 32;
 
 export interface Obstacle { id: string; x: number; w: number; h: number }
 export interface Platform { x: number; y: number; w: number }
@@ -31,6 +32,14 @@ export interface LevelLayout {
   targets: Collectible[];
   portalX: number;
   arenaX: number | null;
+}
+
+export function sparklesBefore(obstacle: Obstacle): Collectible[] {
+  return [215, 145, 75].map((distance, i) => ({
+    id: `sparkle-trail-${i}`,
+    x: obstacle.x - distance,
+    y: GROUND_Y - (i === 1 ? 58 : 42)
+  }));
 }
 
 function mulberry32(seed: number): () => number {
