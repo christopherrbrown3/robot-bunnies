@@ -1,5 +1,6 @@
 import levels from '../content/levels.json';
 import { SEEK_LINES } from '../game/seekData';
+import { narrationKey } from './narrationKey';
 
 /** "Sun starts with S." spoken when a Workshop picture lands in the right place. */
 const STARTS_WITH = {
@@ -61,3 +62,106 @@ export const LEVEL_LINES: string[] = [
   ...levels.flatMap(l => [levelCompleteLine(l.id), levelTitleLine(l.title)]),
   ...DAILY_FACTS
 ];
+
+// Give ambiguous words the same kind of context a teacher would read aloud.
+const prompts: Readonly<Record<string, string>> = {
+  are: 'Are you ready? Are.',
+  ate: 'Spell ate. I ate my lunch.',
+  ball: 'Ball. Roll the ball to me.',
+  be: 'Be. Be kind to your friends.',
+  bear: 'Bear. A bear lives in the woods.',
+  bee: 'Bee. A bee makes honey.',
+  been: 'Spell been. I have been there before.',
+  bell: 'Bell. Ring the bell.',
+  bin: 'Bin. Put the paper in the bin.',
+  blue: 'Blue. The sky is blue.',
+  bow: 'Bow. Pull back the string on the bow.',
+  bread: 'Bread. I like toast made from bread.',
+  bun: 'Bun. Put the burger on a bun.',
+  but: 'But. I wanted to go, but it was raining.',
+  buy: 'Buy. I will buy a book.',
+  by: 'By. Stand by the door.',
+  cot: 'Cot. I slept on a cot.',
+  do: 'Do. What should we do today?',
+  eight: 'Eight. Seven plus one is eight.',
+  eye: 'Eye, like the eye you see with.',
+  feet: 'Feet. My shoes go on my feet.',
+  flower: 'Flower. A flower grew in the garden.',
+  for: 'For. I made this for you.',
+  four: 'Four. A dog has four legs.',
+  fur: 'Fur. A bunny has soft fur.',
+  here: 'Here. Come over here.',
+  high: 'High. The kite is high in the sky.',
+  him: 'Him. I gave him a hug.',
+  horse: 'Horse. The horse runs across the field.',
+  i: 'I. I like to play.',
+  in: 'In. The toy is in the box.',
+  its: 'Its. The dog wagged its tail.',
+  jam: 'Jam. I put strawberry jam on toast.',
+  know: 'Know. I know the answer.',
+  live: 'Live in a house. We live here.',
+  made: 'Made. I made a paper hat.',
+  mail: 'Mail. A letter came in the mail.',
+  mat: 'Mat. Wipe your feet on the mat.',
+  morning: 'Morning. I eat breakfast in the morning.',
+  need: 'Need. We need a key to open the door.',
+  new: 'New. I have a new coat.',
+  night: 'Night. We can see the moon at night.',
+  no: 'No. The opposite of yes is no.',
+  nose: 'Nose. I smell with my nose.',
+  not: 'Not. This coat is not wet.',
+  one: 'One. I have one apple.',
+  or: 'Or. Would you like milk or water?',
+  our: 'Our. This is our classroom.',
+  pick: 'Pick. Pick a card from the deck.',
+  rain: 'Rain. The rain fell from the clouds.',
+  read: 'Read. I read books every day.',
+  red: 'Red. A stop sign is red.',
+  right: 'Right. Turn right at the corner.',
+  ring: 'Ring. She wears a ring on her finger.',
+  road: 'Road. The car drives down the road.',
+  rose: 'Rose. A rose grows in the garden.',
+  sail: 'Sail. The boat will sail across the lake.',
+  see: 'See. I can see the stars.',
+  seed: 'Seed. Plant a seed in the soil.',
+  shoe: 'Shoe. Put a shoe on your foot.',
+  sink: 'Sink. Wash your hands in the sink.',
+  sleigh: 'Sleigh. The reindeer pulled the sleigh.',
+  so: 'So. It was raining, so I took an umbrella.',
+  some: 'Some. I would like some milk.',
+  sun: 'Sun. The sun is in the sky.',
+  sunday: 'Sunday. Sunday comes after Saturday.',
+  tail: 'Tail. The cat has a long tail.',
+  their: 'Their. This is their dog.',
+  there: 'There. Put the book over there.',
+  to: 'To. We are going to the park.',
+  too: 'Too. This box is too heavy.',
+  two: 'Two. One plus one is two.',
+  tune: 'Tune. I hummed a tune.',
+  use: 'We use a pencil to write.',
+  very: 'Very. The soup is very hot.',
+  way: 'Way. Which way should we go?',
+  we: 'We. We are friends.',
+  were: 'Were. We were at the park yesterday.',
+  wet: 'Wet. My boots got wet in the rain.',
+  what: 'What? What is in the box?',
+  when: 'When? When will lunch be ready?',
+  where: 'Where? Where is my hat?',
+  which: 'Which? Which book should we read?',
+  who: 'Who? Who is at the door?',
+  win: 'Win. Can we win the game?',
+  wood: 'Wood. The table is made of wood.',
+  would: 'Would. Would you like to play?',
+  write: 'Write. Write your name on the paper.',
+  you: 'You. You can do it.',
+  your: 'Your. Is this your book?'
+};
+
+export function spellingNarration(word: string): { key: string; text: string; file: string } {
+  const lookup = `${word}.`;
+  const key = narrationKey(lookup);
+  const text = Object.prototype.hasOwnProperty.call(prompts, word) ? prompts[word] : lookup;
+  // Word clips use CacheFirst. A new URL lets returning players hear a changed prompt.
+  const version = text === lookup ? '' : `-${narrationKey(text)}`;
+  return { key, text, file: `w-${key}${version}.m4a` };
+}

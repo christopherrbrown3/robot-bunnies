@@ -19,13 +19,13 @@ try {
   await build({
     stdin: {
       contents: `export { CUTSCENES } from './src/game/cutscenes';
-export { NARRATION, LEVEL_LINES } from './src/audio/narrationLines';
+export { NARRATION, LEVEL_LINES, spellingNarration } from './src/audio/narrationLines';
 export { narrationKey } from './src/audio/narrationKey';`,
       resolveDir: process.cwd(), loader: 'ts'
     },
     bundle: true, format: 'esm', platform: 'node', outfile: bundled, logLevel: 'error'
   });
-  const { CUTSCENES, NARRATION, LEVEL_LINES, narrationKey } = await import(pathToFileURL(bundled).href);
+  const { CUTSCENES, NARRATION, LEVEL_LINES, narrationKey, spellingNarration } = await import(pathToFileURL(bundled).href);
 
   const lines = [...new Set([
     ...Object.values(CUTSCENES).flatMap(c => c.panels.map(p => p.caption)),
@@ -33,11 +33,11 @@ export { narrationKey } from './src/audio/narrationKey';`,
     ...LEVEL_LINES
   ])];
 
-  // Spelling words are spoken as "word." (see hearWord), looked up case-insensitively.
+  // hearWord looks up "word." case-insensitively, including clips that speak a sentence.
   const words = [...new Set(readFileSync('scripts/word-list.txt', 'utf8').split('\n')
-    .map(w => w.trim().toLowerCase()).filter(w => w && !w.startsWith('#')))].map(w => `${w}.`);
-  const jobs = [...lines.map(text => ({ text, file: `${narrationKey(text)}.m4a`, speed: SPEED })),
-    ...words.map(text => ({ text, file: `w-${narrationKey(text)}.m4a`, speed: WORD_SPEED }))];
+    .map(w => w.trim().toLowerCase()).filter(w => w && !w.startsWith('#')))];
+  const jobs = [...lines.map(text => ({ key: narrationKey(text), text, file: `${narrationKey(text)}.m4a`, speed: SPEED })),
+    ...words.map(word => ({ ...spellingNarration(word), speed: WORD_SPEED }))];
 
   mkdirSync(OUT, { recursive: true });
   const manifestPath = join(OUT, 'manifest.json');
@@ -47,15 +47,14 @@ export { narrationKey } from './src/audio/narrationKey';`,
     const { KokoroTTS } = await import('kokoro-js');
     const tts = await KokoroTTS.from_pretrained('onnx-community/Kokoro-82M-v1.0-ONNX', { dtype: 'q8', device: 'cpu' });
     for (const job of todo) {
-      const key = narrationKey(job.text);
-      const wav = join(tmp, `${key}.wav`);
+      const wav = join(tmp, `${job.key}.wav`);
       await (await tts.generate(job.text, { voice: VOICE, speed: job.speed })).save(wav);
       execFileSync('afconvert', ['-f', 'm4af', '-d', 'aac', '-b', '48000', wav, join(OUT, job.file)]);
       console.log(`generated ${job.file}: ${job.text}`);
     }
   }
-  for (const j of jobs) manifest[narrationKey(j.text)] = j.file;
-  const live = new Set(jobs.map(j => narrationKey(j.text)));
+  for (const j of jobs) manifest[j.key] = j.file;
+  const live = new Set(jobs.map(j => j.key));
   for (const k of Object.keys(manifest)) if (!live.has(k)) delete manifest[k];
   writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\n');
   console.log(`${jobs.length} clips (${lines.length} lines, ${words.length} words), ${todo.length} generated.`);
