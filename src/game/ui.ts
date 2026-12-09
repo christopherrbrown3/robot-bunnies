@@ -3,6 +3,7 @@ import Phaser from 'phaser';
 import { play } from '../audio/sfx';
 import { RES } from './hidpi';
 import { buttonTexture, panelTexture } from './art';
+import { ITEM_EMOJI, type ItemPicture } from './itemPictures';
 
 export const FONT = '"Avenir Next", "Trebuchet MS", "Helvetica Neue", Arial, sans-serif';
 
@@ -16,6 +17,33 @@ export function textStyle(size: number, color = '#3d2560', bold = true, extra: P
     resolution: RES,
     ...extra
   };
+}
+
+/** Queue painted art and swap it in when ready. The caller starts the scene's loader. */
+export function makeItemPicture(
+  scene: Phaser.Scene, picture: ItemPicture, x: number, y: number, size: number, emojiSize: number
+): Phaser.GameObjects.Container {
+  const key = `item-${picture}`;
+  const node = scene.add.container(x, y);
+  const addImage = (): void => {
+    node.add(scene.add.image(0, 0, key).setDisplaySize(size, size));
+  };
+  if (scene.textures.exists(key)) {
+    addImage();
+    return node;
+  }
+
+  const emoji = scene.add.text(0, 0, ITEM_EMOJI[picture], textStyle(emojiSize, '#3d2560', false)).setOrigin(0.5);
+  node.add(emoji);
+  const event = `${Phaser.Loader.Events.FILE_KEY_COMPLETE}image-${key}`;
+  const show = (): void => {
+    emoji.destroy();
+    addImage();
+  };
+  scene.load.once(event, show);
+  node.once(Phaser.GameObjects.Events.DESTROY, () => scene.load.off(event, show));
+  scene.load.image(key, `${import.meta.env.BASE_URL}art/items/${picture}.png`);
+  return node;
 }
 
 export interface ButtonOptions {
@@ -63,8 +91,8 @@ export function makePanel(scene: Phaser.Scene, x: number, y: number, w: number, 
 }
 
 /** A speech/caption bubble with an optional tail pointing down at (0, h/2+tail). */
-export function makeBubble(scene: Phaser.Scene, x: number, y: number, message: string, width = 360, tail = true): Phaser.GameObjects.Container {
-  const text = scene.add.text(0, 0, message, textStyle(20, '#3d2560', true, { align: 'center', wordWrap: { width: width - 36 } })).setOrigin(0.5);
+export function makeBubble(scene: Phaser.Scene, x: number, y: number, message: string, width = 360, tail = true, leftInset = 0): Phaser.GameObjects.Container {
+  const text = scene.add.text(leftInset / 2, 0, message, textStyle(20, '#3d2560', true, { align: 'center', wordWrap: { width: width - 36 - leftInset } })).setOrigin(0.5);
   const h = Math.max(56, text.height + 26);
   const g = scene.add.graphics();
   g.fillStyle(0x000000, 0.15).fillRoundedRect(-width / 2 + 3, -h / 2 + 5, width, h, 18);

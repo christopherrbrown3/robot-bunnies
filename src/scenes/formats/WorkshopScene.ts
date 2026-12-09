@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { COVER_HEIGHT, EXTRA_HEIGHT, setupCamera } from '../../game/hidpi';
-import { burst, makeBubble, makeButton, textStyle } from '../../game/ui';
+import { burst, makeBubble, makeButton, makeItemPicture, textStyle } from '../../game/ui';
+import type { ItemPicture } from '../../game/itemPictures';
 import { FormatScene } from '../../game/levelFlow';
 import { FocusNav, type Focusable } from '../../game/storybookUi';
 import { flowerShower, plusOne } from '../../game/juice';
@@ -10,12 +11,12 @@ import { NARRATION } from '../../audio/narrationLines';
 import { play } from '../../audio/sfx';
 
 /** A picture to match (its first letter decides where it goes). */
-interface Item { say: keyof typeof NARRATION; emoji: string; name: string; letter: string }
+interface Item { say: keyof typeof NARRATION; picture: ItemPicture; name: string; letter: string }
 /** A place a picture can go: a flowerpot (holds several) or a robot part (holds one). */
 interface Slot { letter: string; x: number; y: number; w: number; h: number; label: string; cap: number; color: number }
 interface Layout { kind: 'pots' | 'robot'; title: string; intro: string; done: string; items: Item[]; slots: Slot[] }
 
-const it = (say: keyof typeof NARRATION, emoji: string, name: string): Item => ({ say, emoji, name, letter: name[0].toUpperCase() });
+const it = (say: keyof typeof NARRATION, picture: ItemPicture, name: string): Item => ({ say, picture, name, letter: name[0].toUpperCase() });
 
 /** Level 11: sort seed packets into flowerpots by their first letter. Words avoid the spelling lists. */
 export const POTS: Layout = {
@@ -24,8 +25,8 @@ export const POTS: Layout = {
   intro: NARRATION.seedsIntro,
   done: NARRATION.seedsDone,
   items: [
-    it('swTent', '⛺', 'Tent'), it('swSnail', '🐌', 'Snail'), it('swGuitar', '🎸', 'Guitar'),
-    it('swTurtle', '🐢', 'Turtle'), it('swGrapes', '🍇', 'Grapes'), it('swSnake', '🐍', 'Snake')
+    it('swTent', 'tent', 'Tent'), it('swSnail', 'snail', 'Snail'), it('swGuitar', 'guitar', 'Guitar'),
+    it('swTurtle', 'turtle', 'Turtle'), it('swGrapes', 'grapes', 'Grapes'), it('swSnake', 'snake', 'Snake')
   ],
   slots: [
     { letter: 'S', x: 200, y: 395, w: 170, h: 150, label: 'pot S', cap: 2, color: 0xd9744b },
@@ -41,8 +42,8 @@ export const ROBOT: Layout = {
   intro: NARRATION.robotIntro,
   done: NARRATION.robotDone,
   items: [
-    it('swDrum', '🥁', 'Drum'), it('swKite', '🪁', 'Kite'), it('swGrapes', '🍇', 'Grapes'),
-    it('swZebra', '🦓', 'Zebra'), it('swUmbrella', '☂️', 'Umbrella'), it('swPenguin', '🐧', 'Penguin')
+    it('swDrum', 'drum', 'Drum'), it('swKite', 'kite', 'Kite'), it('swGrapes', 'grapes', 'Grapes'),
+    it('swZebra', 'zebra', 'Zebra'), it('swUmbrella', 'umbrella', 'Umbrella'), it('swPenguin', 'penguin', 'Penguin')
   ],
   slots: [
     { letter: 'K', x: 640, y: 130, w: 140, h: 100, label: 'robot head', cap: 1, color: 0x7fa6d6 },
@@ -65,7 +66,7 @@ interface Piece {
   item: Item;
   c: Phaser.GameObjects.Container;
   bg: Phaser.GameObjects.Graphics;
-  pic: Phaser.GameObjects.Text;
+  pic: Phaser.GameObjects.Container;
   ring: Phaser.GameObjects.Graphics;
   hx: number;
   hy: number;
@@ -300,7 +301,7 @@ export class WorkshopScene extends FormatScene {
       const ring = this.add.graphics().setVisible(false);
       const T = this.tile;
       ring.lineStyle(6, 0xe0a92e, 1).strokeRoundedRect(-T / 2 - 6, -T / 2 - 6, T + 12, T + 12, 20);
-      const pic = this.add.text(0, pots ? 8 : 0, item.emoji, textStyle(Math.round(T * 0.55), '#3d2560')).setOrigin(0.5);
+      const pic = makeItemPicture(this, item.picture, 0, pots ? 8 : 0, T * 0.72, Math.round(T * 0.55));
       c.add([bg, ring, pic]);
       c.setSize(T, T + 8).setInteractive({ useHandCursor: true });
       const piece: Piece = {
@@ -312,6 +313,7 @@ export class WorkshopScene extends FormatScene {
       this.pieces.push(piece);
       this.nav.add(piece.focus);
     });
+    this.load.start();
   }
 
   private drawTile(p: Piece): void {
@@ -453,7 +455,7 @@ export class WorkshopScene extends FormatScene {
     piece.bg.lineStyle(4, 0x3d2560, 0.8).strokeRoundedRect(-w / 2, -h / 2, w, h, 14);
     piece.bg.fillStyle(0xffffff, 0.8).fillCircle(-w / 2 + 9, -h / 2 + 9, 3).fillCircle(w / 2 - 9, -h / 2 + 9, 3)
       .fillCircle(-w / 2 + 9, h / 2 - 9, 3).fillCircle(w / 2 - 9, h / 2 - 9, 3);
-    piece.pic.setFontSize(w < 100 ? 34 : 50).setY(0);
+    piece.pic.setScale(w < 100 ? 0.55 : 0.8).setY(0);
     spot.c.setVisible(false);
     if (quick) return;
     burst(this, spot.slot.x, spot.slot.y, 8, 'sparkle-gold', 60);
@@ -538,7 +540,10 @@ export class WorkshopScene extends FormatScene {
       face.lineStyle(4, 0x3d2560, 1).lineBetween(slot.x, slot.y - 50, slot.x, slot.y - 68);
       face.fillStyle(0xff6fb8, 1).fillCircle(slot.x, slot.y - 72, 8);
     }
-    if (body) body.pic.setText('💛');
+    if (body) {
+      body.pic.setVisible(false);
+      body.c.add(this.add.text(0, 0, '💛', textStyle(50)).setOrigin(0.5));
+    }
     const lyla = this.lyla;
     lyla.setTexture('lyla-cheer');
     makeBubble(this, 830, ty(190), 'Beep boop! Hello, Lyla!', 200).setDepth(13);
