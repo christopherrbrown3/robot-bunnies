@@ -161,6 +161,7 @@ export abstract class FormatScene extends Phaser.Scene {
   protected async finishWithSpelling(): Promise<void> {
     if (this.state !== 'playing') return;
     this.state = 'spelling';
+    stopSpeech();
     try {
       this.campaign = prioritizeCurrentWeek(this.campaign, this.levelIndex);
     } catch (error) {

@@ -7,14 +7,14 @@ import { FocusNav, type Focusable } from '../../game/storybookUi';
 import { FormatScene } from '../../game/levelFlow';
 import { loadPrefs, prefersReducedMotion } from '../../audio/prefs';
 import { play, playCheer } from '../../audio/sfx';
-import { speak } from '../../audio/speech';
+import { speak, stopSpeech } from '../../audio/speech';
 import { NARRATION, STONE_LETTER_LINES, STONE_NUMBER_LINES } from '../../audio/narrationLines';
 
 type Ctx = CanvasRenderingContext2D;
 
 const STONE_W = 132;
 const STONE_H = 100;
-const STEPS = 10;
+export const STEPS = 10;
 const START_X = 140;
 const STEP_DX = 210;
 const LANES = [190, 310, 430];
@@ -38,7 +38,7 @@ interface Kit {
 
 const LETTERS = 'ABCDEFGHIJ';
 
-const KITS: Record<'sky' | 'river', Kit> = {
+export const KITS: Record<'sky' | 'river', Kit> = {
   sky: {
     river: false, stone: 'st-cloud', label: i => LETTERS[i], line: i => STONE_LETTER_LINES[i],
     intro: NARRATION.stonesLetters, bubble: 'Hop the clouds in ABC order!', ink: '#5a3d9a', gate: 'cloud'
@@ -230,7 +230,9 @@ export class StonesScene extends FormatScene {
     this.input.keyboard?.on('keydown-ESC', () => this.leave());
     cam.scrollX = this.homeX - CAM_LEAD;
     this.showChoices();
-    this.time.delayedCall(500, () => this.say(this.kit.intro));
+    this.time.delayedCall(500, () => {
+      if (!this.busy && this.crossed === 0 && this.wrongHere === 0) void this.say(this.kit.intro);
+    });
   }
 
   // ---------------------------------------------------------------- backdrop
@@ -310,8 +312,8 @@ export class StonesScene extends FormatScene {
 
   // ---------------------------------------------------------------- play
 
-  private say(line: string): void {
-    if (loadPrefs().narration) void speak(line, 0.95);
+  private say(line: string): Promise<boolean> {
+    return loadPrefs().narration ? speak(line, 0.95) : Promise.resolve(false);
   }
 
   private showBubble(): void {
@@ -379,7 +381,7 @@ export class StonesScene extends FormatScene {
 
   private wrong(c: Choice): void {
     play('gentle');
-    this.say(this.kit.line(c.value));
+    void this.say(this.kit.line(c.value));
     this.wrongHere++;
     if (!prefersReducedMotion()) {
       this.tweens.killTweensOf(c.bob);
@@ -394,7 +396,9 @@ export class StonesScene extends FormatScene {
   private hint(): void {
     const right = this.choices.find(ch => ch.value === this.crossed);
     if (!right) return;
-    this.time.delayedCall(700, () => this.say(NARRATION.stonesWhich));
+    this.time.delayedCall(700, () => {
+      if (this.state === 'playing' && !this.busy && this.choices.includes(right)) void this.say(NARRATION.stonesWhich);
+    });
     if (prefersReducedMotion()) { burst(this, right.x, right.y, 6, 'sparkle-gold', 40); return; }
     this.tweens.add({ targets: right.stone, scale: 1.14, duration: 380, yoyo: true, repeat: 3, ease: 'Sine.easeInOut' });
     burst(this, right.x, right.y - 30, 8, 'sparkle-gold', 40);
@@ -402,6 +406,7 @@ export class StonesScene extends FormatScene {
 
   private hop(c: Choice): void {
     this.busy = true;
+    stopSpeech();
     for (const ch of this.choices) this.nav.remove(ch.focus);
     this.hideBubble();
     const calm = prefersReducedMotion();
@@ -443,7 +448,7 @@ export class StonesScene extends FormatScene {
     this.tweens.add({ targets: c.txt, alpha: 0.35, duration: 300 });
     this.lyla.setPosition(c.x, c.y - FEET).setTexture('lyla-stand');
     this.strip[this.crossed - 1]?.setAlpha(1).setColor('#ffe066');
-    this.say(this.kit.line(c.value));
+    const cue = this.say(this.kit.line(c.value));
     play('pop');
     burst(this, c.x, c.y - 10, 8, 'sparkle', 60);
     this.cheer(c.x, c.y);
@@ -467,11 +472,16 @@ export class StonesScene extends FormatScene {
       flowerShower(this, c.x, c.y - 70);
     }
     this.panTo(c.x - CAM_LEAD);
-    if (this.crossed >= STEPS) {
-      this.time.delayedCall(calm ? 500 : 1100, () => this.crossToGate());
-      return;
-    }
-    this.time.delayedCall(calm ? 200 : 650, () => this.showChoices());
+    const choices = this.choices;
+    const last = this.crossed >= STEPS;
+    const delay = last ? (calm ? 500 : 1100) : (calm ? 200 : 650);
+    this.time.delayedCall(delay, () => {
+      void cue.then(() => {
+        if (!this.sys.isActive() || this.state !== 'playing' || this.choices !== choices) return;
+        if (last) this.crossToGate();
+        else this.showChoices();
+      });
+    });
   }
 
   private panTo(x: number): void {

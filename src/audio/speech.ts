@@ -75,7 +75,7 @@ export async function speak(text: string, rate = 0.85): Promise<boolean> {
   const run = speechRun;
   // Interrupted by a newer line or by stopSpeech(): its clip was paused, which is not a failure.
   const superseded = (): boolean => run !== speechRun;
-  const played = await playNarration(text);
+  const played = await playNarration(text, () => !superseded());
   if (played || superseded()) return true;
   const made = await getGeneratedClip(text);
   if (superseded()) return true;

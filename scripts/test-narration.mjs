@@ -25,15 +25,24 @@ export { narrationKey } from './src/audio/narrationKey';`,
 
   for (const line of lines) {
     const file = manifest[narrationKey(line)];
-    assert.ok(file, `no narration clip for: ${line}`);
+    assert.equal(file, `${narrationKey(line)}.m4a`, `wrong clip for: ${line}`);
     assert.ok(existsSync(join(DIR, file)) && statSync(join(DIR, file)).size > 1000, `missing or empty clip ${file}`);
   }
   const words = readFileSync('scripts/word-list.txt', 'utf8').split('\n').map(w => w.trim().toLowerCase()).filter(w => w && !w.startsWith('#'));
   for (const w of words) {
-    const file = manifest[narrationKey(`${w}.`)];
+    const key = narrationKey(`${w}.`);
+    const file = manifest[key];
+    assert.equal(file, `w-${key}.m4a`, `wrong word clip for: ${w}`);
     assert.ok(file && existsSync(join(DIR, file)), `no word clip for: ${w}`);
   }
   assert.equal(new Set(Object.values(manifest)).size, Object.keys(manifest).length, 'manifest has duplicate files');
+  const byKey = new Map();
+  for (const line of [...lines, ...words.map(word => `${word}.`)]) {
+    const normalized = line.trim().replace(/\s+/g, ' ');
+    const key = narrationKey(normalized);
+    assert.equal(byKey.get(key) ?? normalized, normalized, `narration hash collision for ${key}`);
+    byKey.set(key, normalized);
+  }
 
   // speak('literal') calls bypass the lists above, so require them to be listed too.
   const walk = d => readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(join(d, e.name)) : [join(d, e.name)]);
