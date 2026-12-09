@@ -197,6 +197,8 @@ export class StonesScene extends FormatScene {
   init(): void {
     super.init();
     this.crossed = 0;
+    this.homeX = START_X;
+    this.homeY = HOME_Y;
     this.busy = false;
     this.wrongHere = 0;
     this.choices = [];

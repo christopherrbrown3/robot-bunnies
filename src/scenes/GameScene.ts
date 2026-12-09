@@ -155,7 +155,9 @@ export class GameScene extends Phaser.Scene {
   preload(): void {
     try {
       const next = peekCampaign()?.nextLevelIndex ?? 0;
-      preloadIllustration(this, (levels[next] ?? levels[0]).play.scene);
+      const level = levels[next] ?? levels[0];
+      // Format scenes load their own art. Don't hold up the redirect for a platformer backdrop.
+      if (!level.play.format) preloadIllustration(this, level.play.scene);
     } catch {
       // create() handles unavailable spelling data and returns to the title.
     }
