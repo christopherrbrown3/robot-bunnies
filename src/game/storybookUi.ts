@@ -10,7 +10,7 @@ import { prefersReducedMotion } from '../audio/prefs';
 import { UPDATE_READY_EVENT, installUpdate, isUpdateReady } from '../updates';
 import { circle, lin, makeTexture, rad, roundRect, star } from './art';
 import { EXTRA_HEIGHT, LOGICAL_HEIGHT } from './hidpi';
-import { FONT, textStyle } from './ui';
+import { FONT, MIN_BUTTON_HIT_SIZE, textStyle } from './ui';
 
 export const INK = 0x3a1d47;
 export const INK_CSS = '#3a1d47';
@@ -241,7 +241,7 @@ export function makeStoryButton(
     shadow: { offsetX: 0, offsetY: 1.5, color: 'rgba(30,10,40,0.35)', blur: 2, fill: true }
   })).setOrigin(0.5);
   const container = scene.add.container(x, y, [face, text]);
-  container.setSize(w, h).setInteractive({ useHandCursor: true });
+  container.setSize(Math.max(w, MIN_BUTTON_HIT_SIZE), Math.max(h, MIN_BUTTON_HIT_SIZE)).setInteractive({ useHandCursor: true });
   let armed = false;
   const show = (down: boolean): void => { face.setTexture(down ? pressed : normal); text.y = down ? 4 : 0; };
   container.on('pointerdown', () => { armed = true; show(true); });

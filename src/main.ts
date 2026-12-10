@@ -24,13 +24,15 @@ initializeParentCorner();
 initializePracticeSession();
 initializeUpdates();
 
-// iPad Safari only allows sound after a tap: prime every audio path on the first gestures.
-let unlocks = 0;
+// Prime the media elements once. Keep checking Web Audio on gestures because
+// iPadOS can suspend it again after the game goes into the background.
+let mediaPrimed = false;
 const unlock = (): void => {
   unlockAudio();
-  if (unlocks === 0) { unlockSpeech(); unlockWordAudio(); }
-  if (++unlocks >= 3) {
-    for (const type of ['touchend', 'click', 'keydown']) document.removeEventListener(type, unlock, true);
+  if (!mediaPrimed) {
+    mediaPrimed = true;
+    unlockSpeech();
+    unlockWordAudio();
   }
 };
 for (const type of ['touchend', 'click', 'keydown']) document.addEventListener(type, unlock, true);

@@ -6,6 +6,8 @@ import { buttonTexture, panelTexture } from './art';
 import { ITEM_EMOJI, type ItemPicture } from './itemPictures';
 
 export const FONT = '"Avenir Next", "Trebuchet MS", "Helvetica Neue", Arial, sans-serif';
+// 56 logical px is just over 44 CSS px on a 768px-wide iPad mini in portrait.
+export const MIN_BUTTON_HIT_SIZE = 56;
 
 export function textStyle(size: number, color = '#3d2560', bold = true, extra: Phaser.Types.GameObjects.Text.TextStyle = {}): Phaser.Types.GameObjects.Text.TextStyle {
   return {
@@ -54,7 +56,7 @@ export interface ButtonOptions {
   stroke?: number;
 }
 
-/** A glossy rounded button that fires on release (pointer still over it). Min 44px tall. */
+/** A glossy rounded button that fires on release (pointer still over it). */
 export function makeButton(
   scene: Phaser.Scene, x: number, y: number, w: number, h: number,
   label: string, onTap: () => void, opts: ButtonOptions = {}
@@ -68,7 +70,7 @@ export function makeButton(
     align: 'center', shadow: { offsetX: 0, offsetY: 2, color: 'rgba(40,10,70,0.45)', blur: 3, fill: true }
   })).setOrigin(0.5);
   const container = scene.add.container(x, y, [face, text]);
-  container.setSize(w, h);
+  container.setSize(Math.max(w, MIN_BUTTON_HIT_SIZE), Math.max(h, MIN_BUTTON_HIT_SIZE));
   container.setInteractive({ useHandCursor: true });
   let armed = false;
   const show = (down: boolean): void => { face.setTexture(down ? pressed : normal); text.y = down ? 4 : 0; };

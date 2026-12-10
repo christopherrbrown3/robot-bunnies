@@ -3,6 +3,7 @@
  * first and falls back to on-device text-to-speech for anything without a clip.
  */
 import { narrationKey } from './narrationKey';
+import { primeMedia } from './primeMedia';
 
 const BASE = `${import.meta.env.BASE_URL}audio/narration/`;
 
@@ -11,8 +12,14 @@ let player: HTMLAudioElement | null = null;
 
 function loadManifest(): Promise<Record<string, string>> {
   manifest ??= fetch(`${BASE}manifest.json`)
-    .then(r => (r.ok ? r.json() as Promise<Record<string, string>> : {}))
-    .catch(() => ({}));
+    .then(r => {
+      if (!r.ok) throw new Error('Narration manifest unavailable');
+      return r.json() as Promise<Record<string, string>>;
+    })
+    .catch(() => {
+      manifest = null;
+      return {};
+    });
   return manifest;
 }
 
@@ -23,18 +30,12 @@ function element(): HTMLAudioElement {
 
 /** Prime the clip player from a user gesture (iPad autoplay rules). */
 export function unlockNarration(): void {
-  const el = element();
-  try {
-    el.muted = true;
-    el.src = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
-    const attempt = el.play();
-    if (attempt) void attempt.then(() => { el.pause(); el.muted = false; }).catch(() => { el.muted = false; });
-    else el.muted = false;
-  } catch { el.muted = false; }
+  primeMedia(element());
 }
 
 export function stopNarration(): void {
-  endCurrent?.();
+  if (!endCurrent) return;
+  endCurrent();
   if (player) {
     try { player.pause(); } catch { /* ignore */ }
   }
@@ -45,7 +46,11 @@ export async function playNarration(text: string, isCurrent: () => boolean): Pro
   const clips = await loadManifest();
   if (!isCurrent()) return false;
   const file = clips[narrationKey(text)] ?? clips[narrationKey(text.toLowerCase())];
-  return file ? playSrc(BASE + file) : false;
+  if (!file) return false;
+  // Fetch a full response for Workbox. Safari media loads can request byte ranges,
+  // which the precache cannot serve directly and the word cache cannot store.
+  const clip = await fetch(BASE + file).then(r => r.ok ? r.blob() : null).catch(() => null);
+  return clip && isCurrent() ? playNarrationBlob(clip) : false;
 }
 
 let blobUrl: string | null = null;

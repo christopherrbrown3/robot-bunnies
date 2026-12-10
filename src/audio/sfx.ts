@@ -19,8 +19,8 @@ function context(): Ctx | null {
 /** Call from a user gesture: iPad Safari only starts audio after a tap. */
 export function unlockAudio(): void {
   const c = context();
-  if (!c) return;
-  if (c.state === 'suspended') void c.resume().catch(() => undefined);
+  if (!c || c.state === 'running' || c.state === 'closed') return;
+  void c.resume().catch(() => undefined);
   try {
     const buffer = c.createBuffer(1, 1, 22050);
     const source = c.createBufferSource();

@@ -74,10 +74,11 @@ export default defineConfig(({ command, isPreview }) => ({
         globPatterns: ['**/*.{js,css,html,svg,png,jpg,webp,woff2,json,m4a}'],
         // Stickers are only needed in the book and on the level-complete panel, so they are
         // cached the first time they are seen instead of adding 2.6 MB to the first install.
-        // Spelling-word clips (w-*.m4a) work the same way: cached the first time a word is heard.
+        // Original spelling-word clips (w-<hash>.m4a) are cached on first use. Precache
+        // the revised clips (w-<hash>-<revision>.m4a) so the corrected prompts work offline.
         // The opt-in voice maker (worker script, wasm, voice) is only fetched after a grown-up
         // turns it on, so it is cached on first use rather than precached for everyone.
-        globIgnores: ['art/stickers/**', 'art/cutscenes/**', 'audio/narration/w-*.m4a', 'kokoro/**', 'assets/kokoro/**'],
+        globIgnores: ['art/stickers/**', 'art/cutscenes/**', 'audio/narration/w-????????.m4a', 'kokoro/**', 'assets/kokoro/**'],
         runtimeCaching: [{
           urlPattern: ({ url }) => url.pathname.includes('/art/stickers/'),
           handler: 'CacheFirst',
@@ -100,7 +101,7 @@ export default defineConfig(({ command, isPreview }) => ({
       }
     })
   ],
-  build: { target: 'es2020', sourcemap: false },
+  build: { target: ['es2020', 'safari15'], sourcemap: false },
   worker: {
     format: 'es',
     rollupOptions: { output: { entryFileNames: 'assets/kokoro/[name]-[hash].js', chunkFileNames: 'assets/kokoro/[name]-[hash].js', assetFileNames: 'assets/kokoro/[name]-[hash][extname]' } }
