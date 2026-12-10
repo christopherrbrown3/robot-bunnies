@@ -1,7 +1,7 @@
 /** The storybook map: five chapters along one trail, discovery stamps, and the next thing to play. */
 import Phaser from 'phaser';
 import { COVER_HEIGHT, LOGICAL_HEIGHT, setupCamera } from '../game/hidpi';
-import { burst, textStyle } from '../game/ui';
+import { burst, MIN_BUTTON_HIT_SIZE, textStyle } from '../game/ui';
 import { circle, makeTexture, star } from '../game/art';
 import { PARENT_EVENT, levels, refreshOnDataChange, startAdventure } from '../game/flow';
 import { CAMPAIGN_LEVEL_COUNT, clearCampaign, getOrStartCampaign, type SavedCampaign } from '../spelling/campaign';
@@ -180,7 +180,7 @@ export class MapScene extends Phaser.Scene {
       const name = this.add.text(0, 8, act.title, serifStyle(16, onAct)).setOrigin(0.5);
       if (name.width > tabW - 16) name.setScale((tabW - 16) / name.width);
       const tab = this.add.container(x, sy, [g, kicker, name]).setAlpha(state === 'locked' ? 0.75 : 1);
-      tab.setSize(tabW, 48).setInteractive({ useHandCursor: true });
+      tab.setSize(tabW, MIN_BUTTON_HIT_SIZE).setInteractive({ useHandCursor: true });
       // A chapter shows where Lyla is in it, or its first level.
       const pick = (): void => this.showInfo(Math.min(Math.max(act.first, current), act.last), campaign);
       tab.on('pointerup', pick);
