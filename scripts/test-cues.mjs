@@ -64,20 +64,24 @@ for (const layout of [POTS, ROBOT]) {
     checkPicture(item.picture, item.name);
     const letter = item.name[0];
     assert.equal(item.letter, letter, `Workshop destination for ${item.name}`);
-    assert.equal(NARRATION[item.say], `${item.name} starts with ${letter}.`);
+    const subject = item.name === 'Tent' ? 'The tent' : item.name;
+    assert.equal(NARRATION[item.say], `${subject} starts with ${letter}.`);
   }
   for (const slot of layout.slots) {
     assert.equal(layout.items.filter(item => item.letter === slot.letter).length, slot.cap, slot.label);
   }
 }
 
-const numberNames = ['One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];
-assert.equal(STEPS, numberNames.length);
+const numberLines = ['One.', 'Two.', 'Three.', 'Four.', 'Five.', 'Six.', 'Seven.', 'Number eight.', 'Nine.', 'Ten.'];
+const letterLines = ['A.', 'B.', 'The letter C is for cat.', 'D.', 'Letter E.',
+  'The letter F is for fish.', 'Letter G.', 'Letter H, like hat.', 'Letter I.', 'J.'];
+assert.equal(STEPS, numberLines.length);
+assert.equal(STEPS, letterLines.length);
 for (let i = 0; i < STEPS; i++) {
   assert.equal(KITS.sky.label(i), 'ABCDEFGHIJ'[i]);
-  assert.equal(KITS.sky.line(i), `${KITS.sky.label(i)}.`);
+  assert.equal(KITS.sky.line(i), letterLines[i]);
   assert.equal(KITS.river.label(i), String(i + 1));
-  assert.equal(KITS.river.line(i), `${numberNames[i]}.`);
+  assert.equal(KITS.river.line(i), numberLines[i]);
 }
 
 // Runner obstacles and flowers have sound effects only. The chaser is named in the intro.

@@ -5,7 +5,7 @@ import { narrationKey } from './narrationKey';
 /** "Sun starts with S." spoken when a Workshop picture lands in the right place. */
 const STARTS_WITH = {
   swSnail: 'Snail starts with S.', swSnake: 'Snake starts with S.', swTurtle: 'Turtle starts with T.',
-  swTent: 'Tent starts with T.', swGuitar: 'Guitar starts with G.',
+  swTent: 'The tent starts with T.', swGuitar: 'Guitar starts with G.',
   swKite: 'Kite starts with K.', swZebra: 'Zebra starts with Z.', swPenguin: 'Penguin starts with P.',
   swGrapes: 'Grapes starts with G.', swDrum: 'Drum starts with D.', swUmbrella: 'Umbrella starts with U.'
 } as const;
@@ -31,10 +31,10 @@ export const NARRATION = {
   stonesNumbers: 'Count up to cross the river! Tap the next number.',
   stonesWhich: 'Which one comes next?',
   stonesDone: 'You made it across!',
-  letterA: 'A.', letterB: 'B.', letterC: 'C.', letterD: 'D.', letterE: 'E.',
-  letterF: 'F.', letterG: 'G.', letterH: 'H.', letterI: 'I.', letterJ: 'J.',
+  letterA: 'A.', letterB: 'B.', letterC: 'The letter C is for cat.', letterD: 'D.', letterE: 'Letter E.',
+  letterF: 'The letter F is for fish.', letterG: 'Letter G.', letterH: 'Letter H, like hat.', letterI: 'Letter I.', letterJ: 'J.',
   num1: 'One.', num2: 'Two.', num3: 'Three.', num4: 'Four.', num5: 'Five.',
-  num6: 'Six.', num7: 'Seven.', num8: 'Eight.', num9: 'Nine.', num10: 'Ten.'
+  num6: 'Six.', num7: 'Seven.', num8: 'Number eight.', num9: 'Nine.', num10: 'Ten.'
 } as const;
 
 /** Spoken names for the stones format: letters a–j and numbers 1–10. */
@@ -65,13 +65,18 @@ export const LEVEL_LINES: string[] = [
 
 // Give ambiguous words the same kind of context a teacher would read aloud.
 const prompts: Readonly<Record<string, string>> = {
+  a: 'A, like a rabbit.',
+  am: 'Am I next? I am ready.',
+  any: 'Any color will do. Any.',
   are: 'Are you ready? Are.',
+  as: 'As tall as you. As.',
   ate: 'Spell ate. I ate my lunch.',
   ball: 'Ball. Roll the ball to me.',
   be: 'Be. Be kind to your friends.',
   bear: 'Bear. A bear lives in the woods.',
   bee: 'Bee. A bee makes honey.',
   been: 'Spell been. I have been there before.',
+  beg: 'Beg. A dog can beg for a treat.',
   bell: 'Bell. Ring the bell.',
   bin: 'Bin. Put the paper in the bin.',
   blue: 'Blue. The sky is blue.',
@@ -85,17 +90,22 @@ const prompts: Readonly<Record<string, string>> = {
   do: 'Do. What should we do today?',
   eight: 'Eight. Seven plus one is eight.',
   eye: 'Eye, like the eye you see with.',
+  fat: 'Fat. The fat cat sat on the mat.',
   feet: 'Feet. My shoes go on my feet.',
   flower: 'Flower. A flower grew in the garden.',
   for: 'For. I made this for you.',
   four: 'Four. A dog has four legs.',
   fur: 'Fur. A bunny has soft fur.',
+  he: 'He likes apples. He.',
   here: 'Here. Come over here.',
   high: 'High. The kite is high in the sky.',
   him: 'Him. I gave him a hug.',
   horse: 'Horse. The horse runs across the field.',
-  i: 'I. I like to play.',
+  i: 'I like to play. I like to jump.',
+  if: 'If it rains, we can play inside. If.',
   in: 'In. The toy is in the box.',
+  is: 'Is the dog asleep? Is.',
+  it: 'It is cold outside. It.',
   its: 'Its. The dog wagged its tail.',
   jam: 'Jam. I put strawberry jam on toast.',
   know: 'Know. I know the answer.',
@@ -113,6 +123,7 @@ const prompts: Readonly<Record<string, string>> = {
   one: 'One. I have one apple.',
   or: 'Or. Would you like milk or water?',
   our: 'Our. This is our classroom.',
+  pet: 'Pet. My dog is my pet.',
   pick: 'Pick. Pick a card from the deck.',
   rain: 'Rain. The rain fell from the clouds.',
   read: 'Read. I read books every day.',
@@ -124,6 +135,7 @@ const prompts: Readonly<Record<string, string>> = {
   sail: 'Sail. The boat will sail across the lake.',
   see: 'See. I can see the stars.',
   seed: 'Seed. Plant a seed in the soil.',
+  she: 'She likes to draw. She.',
   shoe: 'Shoe. Put a shoe on your foot.',
   sink: 'Sink. Wash your hands in the sink.',
   sleigh: 'Sleigh. The reindeer pulled the sleigh.',
@@ -132,13 +144,15 @@ const prompts: Readonly<Record<string, string>> = {
   sun: 'Sun. The sun is in the sky.',
   sunday: 'Sunday. Sunday comes after Saturday.',
   tail: 'Tail. The cat has a long tail.',
+  the: 'The dog barked. The.',
   their: 'Their. This is their dog.',
   there: 'There. Put the book over there.',
   to: 'To. We are going to the park.',
   too: 'Too. This box is too heavy.',
   two: 'Two. One plus one is two.',
   tune: 'Tune. I hummed a tune.',
-  use: 'We use a pencil to write.',
+  us: 'Us? You can play with us.',
+  use: 'Use a pencil to write. Use.',
   very: 'Very. The soup is very hot.',
   way: 'Way. Which way should we go?',
   we: 'We. We are friends.',
